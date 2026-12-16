@@ -1,10 +1,11 @@
-// Proxy for the card centering checker, run as a Cloudflare Worker.
-// It keeps your Anthropic API key on the server, so the key is never put in the page.
+// Proxy for the card centering checker, run as a Cloudflare Worker (free plan is enough).
+// It keeps your AI key on the server, so the key is never put in the page.
 //
-// Settings (Worker → Settings → Variables and Secrets):
-//   ANTHROPIC_API_KEY  (secret, required)  your key from console.anthropic.com
-//   ALLOWED_ORIGIN     (optional)          defaults to https://pedromplsilva-commits.github.io
-//   MODEL              (optional)          defaults to claude-sonnet-5-5
+// Settings (Worker → Settings → Variables and Secrets). Set ONE of the two AI keys:
+//   GEMINI_API_KEY     (secret)   FREE: key from aistudio.google.com, no card needed
+//   ANTHROPIC_API_KEY  (secret)   paid: key from console.anthropic.com
+//   MODEL              (optional) defaults to gemini-3.8-flash for Gemini, claude-sonnet-5-5 for Claude
+//   ALLOWED_ORIGIN     (optional) defaults to https://pedromplsilva-commits.github.io
 //   POKEMONTCG_KEY     (secret, optional)  free key from dev.pokemontcg.io, for a higher daily limit
 //
 // Routes used by the page:
@@ -14,7 +15,8 @@
 //   GET  /img      ?u=                            -> the image bytes   (link import)
 
 const DEFAULT_ORIGIN = 'https://pedromplsilva-commits.github.io';
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_CLAUDE = 'claude-sonnet-5-5';
+const DEFAULT_GEMINI = 'gemini-3.8-flash';
 const MAX_BODY = 8 * 1024 * 1024;
 
 export default {
@@ -48,13 +50,37 @@ export default {
 };
 
 async function vision(req, env) {
-  if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set on the worker');
+  if (!env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY) throw new Error('no AI key is set on the worker');
   const len = +req.headers.get('Content-Length') || 0;
   if (len > MAX_BODY) throw new Error('request too large');
   const { prompt, images } = await req.json();
   if (typeof prompt !== 'string' || !Array.isArray(images) || !images.length || images.length > 4)
     throw new Error('bad request');
+  const text = env.GEMINI_API_KEY ? await askGemini(prompt, images, env) : await askClaude(prompt, images, env);
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('no JSON in reply');
+  return JSON.parse(m[0]);
+}
 
+async function askGemini(prompt, images, env) {
+  const model = env.MODEL || DEFAULT_GEMINI;
+  const parts = images.map((data) => ({ inline_data: { mime_type: 'image/jpeg', data } }));
+  parts.push({ text: prompt });
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4096 },
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || 'Gemini API error ' + r.status);
+  const c = j.candidates && j.candidates[0];
+  return ((c && c.content && c.content.parts) || []).map((p) => p.text || '').join('');
+}
+
+async function askClaude(prompt, images, env) {
   const content = images.map((data) => ({
     type: 'image',
     source: { type: 'base64', media_type: 'image/jpeg', data },
@@ -69,17 +95,14 @@ async function vision(req, env) {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: env.MODEL || DEFAULT_MODEL,
+      model: env.MODEL || DEFAULT_CLAUDE,
       max_tokens: 1024,
       messages: [{ role: 'user', content }],
     }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error((j.error && j.error.message) || 'Anthropic API error ' + r.status);
-  const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error('no JSON in reply');
-  return JSON.parse(m[0]);
+  return (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
 
 async function lookup(p, env) {
