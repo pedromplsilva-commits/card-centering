@@ -278,9 +278,9 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <label>Card size<select id="osz"><option value="std">Standard 63 × 88</option><option value="small">Small 59 × 86</option></select></label>
       <label>Card type<select id="oct"><option value="tcg">TCG</option><option value="sports">Sports</option></select></label>
       <label>Measure<select id="omt"><option value="avg">Along whole side</option><option value="worst">Strict: worst point</option></select></label>
-      <label style="flex:1 1 260px">Link import proxy<input id="px" placeholder="https://your-proxy.workers.dev"></label>
+      <label style="flex:1 1 260px">Your proxy<input id="px" placeholder="https://your-proxy.workers.dev"></label>
     </div>
-    <p class="note">Link import needs a small proxy you host yourself (worker.js in the download). Without it, save the listing photo and upload or paste it.</p>
+    <p class="note">Card identification, the AI border check and link import need a small proxy you host yourself (worker.js in the GitHub repo; see PROXY.md). Without it, centering still works, and you can enter card details yourself.</p>
   </details>
   <details class="box more"><summary>Grading standards</summary>
     <p class="note">The wider border's share of two opposite borders. Front and back are judged separately; the worse direction counts.</p>
@@ -715,14 +715,16 @@ async function autoId(){
   if(!S.f.r||!idAvail())return idUI();const job=++idJob;idWait=true;idErr='';S.ident=null;idUI();
   try{const blob=await cardBlob();let res;
     if(SAMPLE)res=await SAMPLE.json(ID_PROMPT,{images:[blob]});
-    else{const r=await fetch(cfg.proxy+'/identify',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob}),j=await r.json();if(!r.ok||j.error)throw{message:j.error||('HTTP '+r.status)};res=j}
+    else res=await askVision(ID_PROMPT,[blob]);
     if(job!==idJob)return;S.ident=res&&typeof res==='object'?{...res,source:'auto'}:{pokemon:false};
     const turn=res&&[90,180,270].includes(+res.rotate)?+res.rotate/90:0;const hold=res&&['slab','toploader','sleeve','bag'].includes(res.holder)?res.holder:null;
     if(hold&&S.f.r&&S.f.r.tight&&cur==='f'&&!corners){const g=S.f.r.guess;if(g){analyse('f',{corners:g});setCorners(true);say(`The card is in a ${hold==='slab'?'graded slab':hold}. Check the 4 corners sit on the card itself, not the ${hold==='slab'?'slab window':hold}. Drag any that are off.`)}}
     if(turn&&S.f.r){let r=S.f.r;for(let k=0;k<turn;k++)r=CC.rotate(S.f.D,r,{size:cfg.size});setResult('f',r);touched.f.clear();say('Turned the front upright.');if(cur==='f')render(true);setTimeout(()=>aiBorders('f'),0)}
   }catch(e){if(job!==idJob)return;S.ident=null;idErr=e&&e.code==='not_granted'?'Claude access wasn\'t allowed, so the card can\'t be identified automatically.':e&&e.code==='rate_limited'?'Too many requests right now.':'Couldn\'t read the card.'}
-  idWait=false;fillName();idUI();
+  idWait=false;fillName();idUI();lookupMatch();
 }
+async function lookupMatch(){const I=S.ident;if(!cfg.proxy||SAMPLE||!I||!I.name||I.pokemon===false)return;
+  try{const q=new URLSearchParams({name:I.name,number:I.number||'',set:I.set||''}),r=await fetch(cfg.proxy+'/lookup?'+q),j=await r.json();if(r.ok&&j&&j.id&&S.ident===I){I.match=j;fillName();idUI()}}catch(err){}}
 // ---------- AI border check: Claude picks the right edge among the detector's candidates ----------
 const AIB={f:null,b:null};const touched={f:new Set(),b:new Set()};
 const ASK_BORDERS=`The image has four tiles: LEFT, RIGHT, TOP and BOTTOM sides of a straightened trading card, each magnified. In every tile the card's cut edge is at the left (cyan line marked E) and the card's interior is to the right.
@@ -769,7 +771,7 @@ $('#idcancel').onclick=()=>{$('#idform').hidden=true};
 $('#idform').onsubmit=async e=>{e.preventDefault();const f=e.target,v=k=>f.elements[k].value.trim().slice(0,80)||null;
   const stv=v('stamp');S.ident={pokemon:true,name:v('name'),set:v('set'),number:v('number'),variant:v('variant'),year:v('year'),stamps:stv?stv.split(/\s*,\s*/).filter(Boolean):[],source:'you',correctedFrom:S.ident&&S.ident.source==='auto'?{name:S.ident.name,set:S.ident.set,number:S.ident.number}:undefined};
   f.hidden=true;fillName();idUI();
-  if(cfg.proxy&&!SAMPLE){try{const q=new URLSearchParams({name:S.ident.name,number:S.ident.number||'',set:S.ident.set||''}),r=await fetch(cfg.proxy+'/lookup?'+q),j=await r.json();if(r.ok&&j&&j.id){S.ident.match=j;fillName();idUI()}}catch(err){}}};
+  lookupMatch()};
 $('#pf').onclick=()=>setSide('f');$('#pb').onclick=()=>setSide('b');
 $('#fupf').onclick=e=>{e.stopPropagation();pick('f')};$('#fupb').onclick=e=>{e.stopPropagation();pick('b')};
 function render(resetView){const sd=S[cur];if(sd.r&&!corners){if(resetView||!target)goView(zoom?zoomView(sd.r,zoom):fullView(sd.r),true)}draw();results()}

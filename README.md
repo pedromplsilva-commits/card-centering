@@ -4,9 +4,10 @@ Measure a trading card's centering from a photo of its front and back. The page 
 
 **Live:** https://pedromplsilva-commits.github.io/card-centering/
 
-Everything runs in your browser, and no photos are uploaded. Pokémon card identification only works if you set your own proxy in the page's Settings.
+Centering runs entirely in your browser, and no photos are uploaded. Pokémon card identification sends the front photo to Claude through your own proxy. See [PROXY.md](PROXY.md) to set it up.
 
 ## Files
 
 - `index.html`: the page
 - `centering-core.js`: the edge detection and measuring code
+- `worker.js`: the Cloudflare Worker proxy for card identification

@@ -1,0 +1,137 @@
+// Proxy for the card centering checker, run as a Cloudflare Worker.
+// It keeps your Anthropic API key on the server, so the key is never put in the page.
+//
+// Settings (Worker → Settings → Variables and Secrets):
+//   ANTHROPIC_API_KEY  (secret, required)  your key from console.anthropic.com
+//   ALLOWED_ORIGIN     (optional)          defaults to https://pedromplsilva-commits.github.io
+//   MODEL              (optional)          defaults to claude-sonnet-5-5
+//   POKEMONTCG_KEY     (secret, optional)  free key from dev.pokemontcg.io, for a higher daily limit
+//
+// Routes used by the page:
+//   POST /vision   {prompt, images:[base64 jpeg]} -> the JSON Claude replies with
+//   GET  /lookup   ?name=&number=&set=            -> {id, name, set, number, rarity, year, price}
+//   GET  /listing  ?url=                          -> {images:[urls]}  (link import)
+//   GET  /img      ?u=                            -> the image bytes   (link import)
+
+const DEFAULT_ORIGIN = 'https://pedromplsilva-commits.github.io';
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const MAX_BODY = 8 * 1024 * 1024;
+
+export default {
+  async fetch(req, env) {
+    const allowed = (env.ALLOWED_ORIGIN || DEFAULT_ORIGIN).replace(/\/+$/, '');
+    const origin = req.headers.get('Origin') || '';
+    const cors = {
+      'Access-Control-Allow-Origin': allowed,
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin',
+    };
+    const json = (obj, status = 200) =>
+      new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    // Only your own page may use the proxy, so others can't spend your API credit from a browser.
+    if (origin !== allowed) return json({ error: 'origin not allowed' }, 403);
+
+    const url = new URL(req.url);
+    try {
+      if (url.pathname === '/vision' && req.method === 'POST') return json(await vision(req, env));
+      if (url.pathname === '/lookup') return json(await lookup(url.searchParams, env));
+      if (url.pathname === '/listing') return json(await listing(url.searchParams.get('url')));
+      if (url.pathname === '/img') return await image(url.searchParams.get('u'), cors);
+      return json({ error: 'not found' }, 404);
+    } catch (e) {
+      return json({ error: String((e && e.message) || e) }, 502);
+    }
+  },
+};
+
+async function vision(req, env) {
+  if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set on the worker');
+  const len = +req.headers.get('Content-Length') || 0;
+  if (len > MAX_BODY) throw new Error('request too large');
+  const { prompt, images } = await req.json();
+  if (typeof prompt !== 'string' || !Array.isArray(images) || !images.length || images.length > 4)
+    throw new Error('bad request');
+
+  const content = images.map((data) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/jpeg', data },
+  }));
+  content.push({ type: 'text', text: prompt });
+
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': env.ANTHROPIC_API_KEY,
+      'anthropic-version': '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: env.MODEL || DEFAULT_MODEL,
+      max_tokens: 1024,
+      messages: [{ role: 'user', content }],
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || 'Anthropic API error ' + r.status);
+  const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('no JSON in reply');
+  return JSON.parse(m[0]);
+}
+
+async function lookup(p, env) {
+  const name = (p.get('name') || '').replace(/"/g, '').trim();
+  if (!name) return {};
+  const num = (p.get('number') || '').split('/')[0].replace(/[^A-Za-z0-9]/g, '');
+  const setName = (p.get('set') || '').toLowerCase();
+  const q = `name:"${name}"` + (num ? ` number:${num}` : '');
+  const headers = env.POKEMONTCG_KEY ? { 'X-Api-Key': env.POKEMONTCG_KEY } : {};
+  const r = await fetch('https://api.pokemontcg.io/v2/cards?pageSize=20&q=' + encodeURIComponent(q), { headers });
+  if (!r.ok) return {};
+  const cards = (await r.json()).data || [];
+  if (!cards.length) return {};
+  const card = cards.find((c) => setName && c.set && c.set.name.toLowerCase() === setName) || cards[0];
+  const prices = (card.tcgplayer && card.tcgplayer.prices) || {};
+  const first = Object.values(prices).find((v) => v && v.market != null);
+  return {
+    id: card.id,
+    name: card.name,
+    set: card.set && card.set.name,
+    number: card.number,
+    rarity: card.rarity,
+    year: card.set && card.set.releaseDate ? card.set.releaseDate.slice(0, 4) : undefined,
+    price: first ? first.market.toFixed(2) : undefined,
+  };
+}
+
+function checkUrl(u) {
+  const url = new URL(u);
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('bad url');
+  return url;
+}
+
+async function listing(u) {
+  const url = checkUrl(u);
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'text/html' } });
+  if (!r.ok) throw new Error('listing returned ' + r.status);
+  const html = (await r.text()).slice(0, 3_000_000);
+  const found = new Set();
+  for (const m of html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)[^"']*["'][^>]+content=["']([^"']+)/gi)) found.add(m[1]);
+  for (const m of html.matchAll(/https?:\/\/[^"'\s<>()]+?\.(?:jpe?g|png|webp)(?:\?[^"'\s<>()]*)?/gi)) found.add(m[0]);
+  const images = [...found]
+    .map((s) => s.replace(/&amp;/g, '&'))
+    .filter((s) => !/sprite|icon|logo|avatar|favicon/i.test(s))
+    .map((s) => new URL(s, url).href);
+  return { images: images.slice(0, 24) };
+}
+
+async function image(u, cors) {
+  const url = checkUrl(u);
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  const type = r.headers.get('Content-Type') || '';
+  if (!r.ok || !type.startsWith('image/')) return new Response('not an image', { status: 502, headers: cors });
+  return new Response(r.body, { headers: { ...cors, 'Content-Type': type, 'Cache-Control': 'public, max-age=3600' } });
+}
