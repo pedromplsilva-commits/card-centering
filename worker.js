@@ -138,17 +138,35 @@ function checkUrl(u) {
 
 async function listing(u) {
   const url = checkUrl(u);
-  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'text/html' } });
+  const r = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml',
+      'Accept-Language': 'en-GB,en;q=0.9,pt;q=0.8',
+    },
+  });
+  if (r.status === 403 || r.status === 429) throw new Error(url.hostname + ' blocked the request (' + r.status + '). Save the photo and upload it instead.');
   if (!r.ok) throw new Error('listing returned ' + r.status);
-  const html = (await r.text()).slice(0, 3_000_000);
+  const html = (await r.text()).slice(0, 3_000_000).replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
   const found = new Set();
   for (const m of html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)[^"']*["'][^>]+content=["']([^"']+)/gi)) found.add(m[1]);
   for (const m of html.matchAll(/https?:\/\/[^"'\s<>()]+?\.(?:jpe?g|png|webp)(?:\?[^"'\s<>()]*)?/gi)) found.add(m[0]);
-  const images = [...found]
-    .map((s) => s.replace(/&amp;/g, '&'))
+  let images = [...found]
+    .map((s) => s.replace(/&amp;/g, '&').replace(/\\u002F/g, '/'))
     .filter((s) => !/sprite|icon|logo|avatar|favicon/i.test(s))
     .map((s) => new URL(s, url).href);
-  return { images: images.slice(0, 24) };
+  const host = url.hostname;
+  if (/(^|\.)ebay\./.test(host)) {
+    // The listing's own gallery is shown at s-l1600; other listings' thumbnails use smaller sizes.
+    const big = images.filter((s) => /i\.ebayimg\.com\/images\/g\/[^/]+\/s-l1600/.test(s));
+    images = big.length ? big : images.filter((s) => /i\.ebayimg\.com/.test(s)).map((s) => s.replace(/s-l\d+(\.\w+)/, 's-l1600$1'));
+  } else if (/(^|\.)vinted\./.test(host)) {
+    // Item photos live on *.vinted.net; ask for the largest size and drop profile pictures.
+    images = images
+      .filter((s) => /vinted\.net\//.test(s) && !/\/(?:50x50|100x100|150x150|310x310)\//.test(s))
+      .map((s) => s.replace(/\/f\d+\//, '/f800/'));
+  }
+  return { images: [...new Set(images)].slice(0, 24) };
 }
 
 async function image(u, cors) {
