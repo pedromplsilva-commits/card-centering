@@ -24,6 +24,19 @@ Note: on the free tier, Google may use what you send to improve its products. He
 
 The proxy address is fixed in the code: `const PROXY = '...'` near the top of the script in `index.html`. If you ever rename the worker, change that line and push.
 
+## 4. eBay link import (free eBay API keys)
+
+eBay blocks the proxy from opening listing pages, so the proxy uses eBay's official Browse API instead. It's free.
+
+1. Sign up at https://developer.ebay.com with your eBay account. Approval can take up to a day.
+2. Go to **Application Keys** and create a **Production** keyset.
+3. eBay asks about **Marketplace account deletion notifications**. Choose the exemption: this proxy does not store any eBay data.
+4. In the Cloudflare worker, go to **Settings** → **Variables and Secrets**. Add two **Secrets**:
+   - `EBAY_CLIENT_ID`: the **App ID (Client ID)**
+   - `EBAY_CLIENT_SECRET`: the **Cert ID (Client Secret)**
+
+Item links (`ebay.com/itm/...`, any eBay country) and share links (`ebay.io/m/...`) both work.
+
 ## Optional settings
 
 - `MODEL`: the default is `gemini-3.8-flash`. If Google renames or retires it, copy a current free Flash model ID from AI Studio and set it here.

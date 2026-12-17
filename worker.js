@@ -8,6 +8,8 @@
 //                      (default gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.6-flash); Claude: default claude-sonnet-5-5
 //   ALLOWED_ORIGIN     (optional) defaults to https://pedromplsilva-commits.github.io
 //   POKEMONTCG_KEY     (secret, optional)  free key from dev.pokemontcg.io, for a higher daily limit
+//   EBAY_CLIENT_ID     (secret, optional)  free eBay developer keys (Production App ID and Cert ID),
+//   EBAY_CLIENT_SECRET (secret, optional)  needed for eBay link import, because ebay.com blocks the proxy
 //
 // Routes used by the page:
 //   POST /vision   {prompt, images:[base64 jpeg]} -> the JSON Claude replies with
@@ -41,7 +43,7 @@ export default {
     try {
       if (url.pathname === '/vision' && req.method === 'POST') return json(await vision(req, env));
       if (url.pathname === '/lookup') return json(await lookup(url.searchParams, env));
-      if (url.pathname === '/listing') return json(await listing(url.searchParams.get('url')));
+      if (url.pathname === '/listing') return json(await listing(url.searchParams.get('url'), env));
       if (url.pathname === '/img') return await image(url.searchParams.get('u'), cors);
       return json({ error: 'not found' }, 404);
     } catch (e) {
@@ -172,8 +174,74 @@ function checkUrl(u) {
   return url;
 }
 
-async function listing(u) {
+// ---------- eBay: official Browse API (eBay blocks fetching its listing pages from servers) ----------
+let ebayToken = null, ebayTokenUntil = 0;
+async function ebayAuth(env) {
+  if (ebayToken && Date.now() < ebayTokenUntil) return ebayToken;
+  const r = await fetch('https://api.ebay.com/identity/v1/oauth2/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: 'Basic ' + btoa(env.EBAY_CLIENT_ID + ':' + env.EBAY_CLIENT_SECRET),
+    },
+    body: 'grant_type=client_credentials&scope=' + encodeURIComponent('https://api.ebay.com/oauth/api_scope'),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error('eBay sign-in failed: ' + (j.error_description || j.error || r.status));
+  ebayToken = j.access_token;
+  ebayTokenUntil = Date.now() + ((j.expires_in || 7200) - 300) * 1000;
+  return ebayToken;
+}
+
+async function ebayItemId(url) {
+  let m = url.pathname.match(/\/itm\/(?:[^/]+\/)?(\d{9,15})/) || url.search.match(/[?&]item=(\d{9,15})/);
+  if (m) return m[1];
+  // Share links such as ebay.io/m/... or ebay.to/... redirect to the listing.
+  if (/(^|\.)(ebay\.io|ebay\.to)$/.test(url.hostname) || /^\/(m|e)\//.test(url.pathname)) {
+    let next = url.href;
+    for (let i = 0; i < 5; i++) {
+      const r = await fetch(next, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+      const loc = r.headers.get('Location');
+      if (!loc) break;
+      next = new URL(loc, next).href;
+      m = next.match(/\/itm\/(?:[^/?#]+\/)?(\d{9,15})/) || next.match(/[?&](?:item|itm)=(\d{9,15})/);
+      if (m) return m[1];
+    }
+  }
+  return null;
+}
+
+async function ebayImages(url, env) {
+  const id = await ebayItemId(url);
+  if (!id) throw new Error("couldn't find the eBay item number in that link");
+  const token = await ebayAuth(env);
+  const headers = { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US' };
+  const api = 'https://api.ebay.com/buy/browse/v1/item/';
+  let r = await fetch(api + 'get_item_by_legacy_id?legacy_item_id=' + id, { headers });
+  let j = await r.json().catch(() => ({}));
+  let items = r.ok ? [j] : [];
+  if (!r.ok) {
+    // A listing with variations (several cards in one listing) is an "item group".
+    const g = await fetch(api + 'get_items_by_item_group?item_group_id=' + id, { headers });
+    const gj = await g.json().catch(() => ({}));
+    if (g.ok && gj.items) items = gj.items;
+    else throw new Error('eBay: ' + ((j.errors && j.errors[0] && j.errors[0].message) || 'listing not found (' + r.status + ')'));
+  }
+  const imgs = [];
+  for (const it of items) {
+    if (it.image && it.image.imageUrl) imgs.push(it.image.imageUrl);
+    for (const a of it.additionalImages || []) if (a.imageUrl) imgs.push(a.imageUrl);
+  }
+  const images = [...new Set(imgs.map((s) => s.replace(/\/s-l\d+(\.\w+)/, '/s-l1600$1')))].slice(0, 24);
+  return { images, title: items[0] && items[0].title };
+}
+
+async function listing(u, env = {}) {
   const url = checkUrl(u);
+  if (/(^|\.)(ebay\.[a-z.]+|ebay\.io|ebay\.to)$/.test(url.hostname) && !/ebayimg/.test(url.hostname)) {
+    if (env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET) return await ebayImages(url, env);
+    throw new Error('eBay blocks the proxy from opening listing pages, so eBay import needs free eBay API keys on the proxy (see PROXY.md)');
+  }
   // A direct photo link (images1.vinted.net/... or i.ebayimg.com/...) needs no listing page.
   if (/(^|\.)(vinted\.net|ebayimg\.com)$/.test(url.hostname))
     return { images: [url.href.replace(/\/s-l\d+(\.\w+)/, '/s-l1600$1')], title: 'photo link' };
