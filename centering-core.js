@@ -108,7 +108,15 @@
   // ---------- 1. Find the card's cut edges in the photo ----------
   // Two independent finders: colour blob (great on plain mats) and straight-edge lines (busy backgrounds, sleeves, dark-on-dark).
   // Each answer is rated by how well all four sides sit on real edges; the better one wins.
+  // final step for every automatic outline: chase the printed border colour so the edges sit on the card itself
+  // (not on a sleeve, a shadow or the plastic), then tidy the corners to sub-pixel
   function findCard(D, size, opt = {}) {
+    const f = findCardRaw(D, size, opt); if (opt.live || f.tight || !f.c) return f;
+    let ch = null; try { ch = chaseBorder(D, f.c, size) } catch (e) {}
+    if (ch && ch.support >= .45) { const C = refineCorners(D, ch.c, Math.max(2, Math.round(dist(ch.c[0], ch.c[1]) / size[0] * .5))); return { ...f, c: C, chased: ch.fam } }
+    return f;
+  }
+  function findCardRaw(D, size, opt = {}) {
     let a = findCardBlob(D, size, opt);
     if (opt.live) return a;
     let e; try { e = findCardEdges(D, size) } catch (_) { return a }
@@ -417,6 +425,76 @@
     res.found.sort((a, b) => b.frac - a.frac);
     return res;
   }
+  // Colour evidence: Pokémon card borders are yellow or silver-grey on the front and dark blue on the back. The photo is evened
+  // out first (each channel stretched between its 2nd and 98th percentile, so dim, warm or washed-out photos still match), then
+  // each colour family gets its own mask. A candidate outline is judged by its rim: the band just inside should be one border
+  // colour all the way round, the band just outside mostly not.
+  function colourMaps(D) {
+    const W = D.width, H = D.height, sc = 420 / Math.max(W, H), w = Math.max(8, Math.round(W * sc)), h = Math.max(8, Math.round(H * sc)), n = w * h;
+    const rgb = new Float32Array(n * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const xa = Math.floor(x / sc), xb = Math.max(xa + 1, Math.floor((x + 1) / sc)), ya = Math.floor(y / sc), yb = Math.max(ya + 1, Math.floor((y + 1) / sc)); let r = 0, g = 0, b = 0, k = 0;
+      for (let yy = ya; yy < yb && yy < H; yy += Math.max(1, (yb - ya) >> 2)) for (let xx = xa; xx < xb && xx < W; xx += Math.max(1, (xb - xa) >> 2)) { const i = (yy * W + xx) * 4; r += D.data[i]; g += D.data[i + 1]; b += D.data[i + 2]; k++ }
+      const o = (y * w + x) * 3; rgb[o] = r / k; rgb[o + 1] = g / k; rgb[o + 2] = b / k }
+    for (let c = 0; c < 3; c++) { const v = []; for (let i = c; i < n * 3; i += 9) v.push(rgb[i]); v.sort((a, b) => a - b); const lo = v[Math.floor(v.length * .02)], hi = v[Math.floor(v.length * .98)], k = 255 / Math.max(30, hi - lo); for (let i = c; i < n * 3; i += 3) rgb[i] = Math.max(0, Math.min(255, (rgb[i] - lo) * k)) }
+    const M = { yellow: new Uint8Array(n), silver: new Uint8Array(n), blue: new Uint8Array(n) };
+    for (let i = 0; i < n; i++) { const r = rgb[i * 3] / 255, g = rgb[i * 3 + 1] / 255, b = rgb[i * 3 + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, ss = mx ? d / mx : 0; let hh = 0;
+      if (d > 1e-6) { hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; if (hh < 0) hh += 360 }
+      if (hh >= 28 && hh <= 68 && ss > .3 && mx > .35) M.yellow[i] = 1;
+      if (ss < .22 && mx > .4 && mx < .985) M.silver[i] = 1;
+      if (hh >= 200 && hh <= 268 && ss > .25 && mx > .08 && mx < .8) M.blue[i] = 1 }
+    return { w, h, sc, M };
+  }
+  function rimScore(maps, Q, size) {
+    const { w, h, sc, M } = maps, Qs = Q.map(p => ({ x: (p.x + .5) * sc - .5, y: (p.y + .5) * sc - .5 })), cs = Qs.reduce((s, p) => ({ x: s.x + p.x / 4, y: s.y + p.y / 4 }), { x: 0, y: 0 });
+    const sl = [0, 1, 2, 3].map(k => dist(Qs[k], Qs[(k + 1) % 4])), ppm = Math.min((sl[0] + sl[2]) / 2 / size[0], (sl[1] + sl[3]) / 2 / size[1]); let best = null;
+    for (const fam in M) { const A = M[fam]; const inS = [0, 0, 0, 0], inN = [0, 0, 0, 0]; let outS = 0, outN = 0;
+      for (let k = 0; k < 4; k++) { const a = Qs[k], b = Qs[(k + 1) % 4], Ls = dist(a, b); let nx = -(b.y - a.y) / Ls, ny = (b.x - a.x) / Ls; if (nx * (cs.x - a.x) + ny * (cs.y - a.y) < 0) { nx = -nx; ny = -ny }
+        for (let t = .12; t <= .88; t += .015) { for (const dd of [.7, 1.2, 1.8]) { const x = Math.round(a.x + (b.x - a.x) * t + nx * dd * ppm), y = Math.round(a.y + (b.y - a.y) * t + ny * dd * ppm); if (x < 0 || y < 0 || x >= w || y >= h) continue; inN[k]++; if (A[y * w + x]) inS[k]++ }
+          for (const dd of [1, 2]) { const x = Math.round(a.x + (b.x - a.x) * t - nx * dd * ppm), y = Math.round(a.y + (b.y - a.y) * t - ny * dd * ppm); if (x < 0 || y < 0 || x >= w || y >= h) continue; outN++; if (A[y * w + x]) outS++ } } }
+      const sides = inS.map((v, k) => inN[k] ? v / inN[k] : 0), rim = Math.min(...sides), avg = sides.reduce((a, b) => a + b, 0) / 4, out = outN ? outS / outN : 1, sc2 = (rim * .6 + avg * .4) * (1 - out);
+      if (!best || sc2 > best.score) best = { fam, rim, avg, out, sides, score: sc2 } }
+    return best;
+  }
+  // Chase the border colour: walk in from outside each side of a rough outline and stop where the printed border colour starts
+  // (and the outside isn't that colour). Fit a straight line through those points on every side; the corners are where they meet.
+  // Works at full resolution on a light-evened copy of the pixels, so dim or tinted photos and sleeves don't fool it.
+  function chaseBorder(D, Q, size) {
+    const cs = Q.reduce((s, p) => ({ x: s.x + p.x / 4, y: s.y + p.y / 4 }), { x: 0, y: 0 }), sl = [0, 1, 2, 3].map(k => dist(Q[k], Q[(k + 1) % 4])), ppm = Math.min((sl[0] + sl[2]) / 2 / size[0], (sl[1] + sl[3]) / 2 / size[1]);
+    const side = k => { const a = Q[k], b = Q[(k + 1) % 4], L = dist(a, b); let nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L; if (nx * (cs.x - a.x) + ny * (cs.y - a.y) < 0) { nx = -nx; ny = -ny } return { a, b, nx, ny } };
+    const band = (d0, d1, dstep) => { const out = []; for (let k = 0; k < 4; k++) { const { a, b, nx, ny } = side(k); for (let t = .12; t <= .88; t += .02) for (let dd = d0; dd <= d1; dd += dstep) out.push(samp(D, a.x + (b.x - a.x) * t + nx * dd * ppm, a.y + (b.y - a.y) * t + ny * dd * ppm)) } return out };
+    const med = A => [0, 1, 2].map(c => { const v = A.map(p => p[c]).sort((a, b) => a - b); return v[v.length >> 1] }), cd = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    // the colour just outside (mat, sleeve, slab) and the commonest colour just inside that isn't that: the printed border
+    const bgc = med(band(-3.5, -1, .5)), inn = band(.4, 5, .4), bins = new Map();
+    for (const p of inn) { if (cd(p, bgc) < 30) continue; const key = (p[0] >> 5) * 64 + (p[1] >> 5) * 8 + (p[2] >> 5); bins.set(key, (bins.get(key) || 0) + 1) }
+    if (!bins.size) return null;
+    const lum = c => .299 * c[0] + .587 * c[1] + .114 * c[2], sat = c => Math.max(...c) - Math.min(...c);
+    const step = .15 * ppm, win = Math.round(1.2 / .15), wout = Math.round(1.5 / .15);
+    // try the few commonest inside colours as "the border"; keep the one whose edge is found cleanly on all four sides
+    let best = null;
+    for (const [key] of [...bins.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)) {
+      const seed = [((key >> 6) & 7) * 32 + 16, ((key >> 3) & 7) * 32 + 16, (key & 7) * 32 + 16], near = inn.filter(p => cd(p, seed) < 40); if (near.length < inn.length * .08) continue;
+      const bc = med(near), gap = cd(bc, bgc); if (gap < 28) continue; const tau = Math.max(22, Math.min(60, gap * .45)), isB = (x, y) => cd(samp(D, x, y), bc) < tau;
+      const lines = [], got = [];
+      for (let k = 0; k < 4; k++) { const { a, b, nx, ny } = side(k), pts = [];
+        for (let t = .1; t <= .9; t += .016) { const px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, m = [];
+          for (let dd = -7 * ppm; dd <= 4 * ppm; dd += step) m.push(isB(px + nx * dd, py + ny * dd) ? 1 : 0);
+          const S = [0]; for (const v of m) S.push(S[S.length - 1] + v); const mean = (i0, i1) => { i0 = Math.max(0, i0); i1 = Math.min(m.length, i1); return i1 > i0 ? (S[i1] - S[i0]) / (i1 - i0) : 0 };
+          for (let i = wout; i < m.length - win; i++) if (m[i] && mean(i, i + win) >= .65 && mean(i - wout, i) <= .3) { const dd = -7 * ppm + i * step - step / 2; pts.push({ x: px + nx * dd, y: py + ny * dd }); break } }
+        const hz = k % 2 === 0 ? 1 : 0, orig = fitLine([0, .25, .5, .75, 1].map(t => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })), hz);
+        let Lk = pts.length >= 15 ? fitLine(pts, hz) : null;
+        // a side whose chased line tilts away from the rough outline was pulled by glare or art: keep the rough side there
+        if (Lk && (Math.abs(Math.atan(Lk.a) - Math.atan(orig.a)) > 1.2 * Math.PI / 180)) { Lk = orig; got.push(.5) } else got.push(pts.length / 50);
+        lines.push(Lk) }
+      const sup = Math.min(...got); if (lines.some(l => !l || !isFinite(l.a)) || sup < .3) continue;
+      const N = [meet(lines[0], lines[3]), meet(lines[0], lines[1]), meet(lines[2], lines[1]), meet(lines[2], lines[3])];
+      if (N.some((p, k) => !isFinite(p.x) || dist(p, Q[k]) > 8 * ppm)) continue;
+      const fam = sat(bc) < 40 ? 'silver' : bc[2] > bc[0] + 20 ? 'blue' : bc[0] > bc[2] + 40 && bc[1] > bc[2] + 20 ? 'yellow' : 'other';
+      const disp = N.reduce((t, p, k) => t + dist(p, Q[k]), 0) / 4 / ppm; // mm
+      // several colours can make a clean rim (a grey sleeve around a silver border): the one nearest the rough outline is the card
+      const rank = sup >= .45 ? disp : 100 + (1 - sup) * 50;
+      if (!best || rank < best.rank) best = { c: N, fam, colour: bc, support: sup, disp, rank } }
+    return best;
+  }
   // Pokémon card back: deep-blue border all round and a blue swirl body, with the red/white Poké Ball in the middle.
   function backScore(r) {
     const R = r.rect, d = R.data, TW = R.width, x0 = r.pad, y0 = r.pad, W = r.W, H = r.H;
@@ -502,6 +580,6 @@
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, backScore, whitening };
+  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourMaps, rimScore, backScore, whitening };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);

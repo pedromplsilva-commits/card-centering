@@ -428,15 +428,32 @@ async function runAnalyze(D,o){const w=await anaWorker();if(w)try{return await n
   await new Promise(r=>setTimeout(r,30));return CC.analyze(D,o)}
 function busy(on){$('#stage').classList.toggle('busy',!!on)}
 function analyseAsync(side,opts={}){const sd=S[side],tok=sd.tok=(sd.tok||0)+1;busy(true);
-  return runAnalyze(sd.D,{size:cfg.size,live:sd.live,...opts}).then(r=>{if(sd.tok!==tok)return null;sd.pendC=null;setResult(side,r);busy(false);if(r.slab)say(`Graded slab found on the ${side==='f'?'front':'back'}: measuring the card inside the plastic.`);return r},e=>{if(sd.tok===tok){sd.pendC=null;busy(false)}return null})}
-function analyse(side,opts={}){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;const sd=S[side];setResult(side,CC.analyze(sd.D,{size:cfg.size,live:sd.live,...opts}));if(sd.r.slab)say(`Graded slab found on the ${side==='f'?'front':'back'}: measuring the card inside the plastic.`)}
+  return runAnalyze(sd.D,{size:cfg.size,live:sd.live,...opts}).then(r=>{if(sd.tok!==tok)return null;sd.pendC=null;setResult(side,r);busy(false);return r},e=>{if(sd.tok===tok){sd.pendC=null;busy(false)}return null})}
+function analyse(side,opts={}){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;const sd=S[side];setResult(side,CC.analyze(sd.D,{size:cfg.size,live:sd.live,...opts}));}
 function setSource(side,el,sample,o={}){const{c,D}=el&&el.D?el:toData(el);
   // a card back put on the front: recognise it (blue border, Poké Ball) and file it under Back instead
   if(side==='f'&&!o.keep){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).back){const had=!!S.b.src;Object.assign(S.b,{src:c,D,sample:!!sample,live:!!o.live});touched.b.clear();AIB.b=null;setResult('b',r);S.b.whAI=null;setTimeout(()=>aiBorders('b'),0);setTimeout(()=>aiWhitening('b'),400);
     toast(`This photo matches the back of a Pokémon card, so it was moved to the Back section${had?' (replacing the previous back)':''}.`);return'b'}}
   if(side==='f'){S.ident=null;savedId=null;$('#idform')&&($('#idform').hidden=true)}Object.assign(S[side],{src:c,D,sample:!!sample,live:!!o.live});if(o.pre){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;setResult(side,o.pre)}else analyse(side);S[side].whAI=null;setTimeout(()=>aiBorders(side),0);setTimeout(()=>aiWhitening(side),400);if(side==='f'){if(idAvail())idWait=true;setTimeout(()=>autoId(),0)}return side}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;requestAnimationFrame(()=>el.classList.add('on'));clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('on');setTimeout(()=>el.hidden=true,300)},6000)}
-async function loadSource(side,el,o={}){const{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Measuring the card…');else $('#ldt').textContent='Measuring the card…';let r=null;try{r=await runAnalyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(own)loading(false);
+// AI second opinion on where the card is: the four corners of the card itself (not the sleeve, toploader or slab).
+// Used when the photo is hard (holders, hands, dim light): if it disagrees with the local finder, its outline wins after the
+// border colour has been chased from it.
+const ASK_LOCATE=`Find the trading card in this photo. Give the four corners of the CARD ITSELF: the outer cut edge of the card, not the sleeve, toploader, graded-slab plastic, case, shadow or reflection around it.
+Coordinates are normalised 0-1000 (x from the left edge, y from the top edge of the image).
+Also say what the card is in: "none", "sleeve", "toploader", "slab" (a graded case with a label), "bag" or "case".
+Reply with only JSON: {"tl":[x,y],"tr":[x,y],"br":[x,y],"bl":[x,y],"holder":"none"}`;
+async function aiLocate(c){if(!idAvail())return null;try{const k=Math.min(1,1024/Math.max(c.width,c.height)),t=document.createElement('canvas');t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  const blob=await new Promise(r=>t.toBlob(r,'image/jpeg',.88)),v=await Promise.race([askVision(ASK_LOCATE,[blob]),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),9000))]);
+  const P=['tl','tr','br','bl'].map(k=>v&&Array.isArray(v[k])&&v[k].length===2?{x:+v[k][0]/1000*c.width,y:+v[k][1]/1000*c.height}:null);if(P.some(p=>!p||!isFinite(p.x)||!isFinite(p.y)))return null;
+  const ar=Math.abs(((P[1].x-P[0].x)*(P[3].y-P[0].y)-(P[1].y-P[0].y)*(P[3].x-P[0].x)))/(c.width*c.height);if(ar<.03)return null;return{c:P,holder:String(v.holder||'none').toLowerCase()}}catch(e){return null}}
+async function locateAndMeasure(c,D,o){const[r0,loc]=await Promise.all([runAnalyze(D,{size:cfg.size,live:!!o.live}).catch(()=>null),o.live?null:aiLocate(c)]);let r=r0;
+  if(loc){const diag=Math.hypot(D.width,D.height),off=r0&&r0.corners?Math.max(...loc.c.map(p=>Math.min(...r0.corners.map(q=>Math.hypot(p.x-q.x,p.y-q.y))))):1e9;
+    if(!r0||r0.tight||off>.035*diag||(r0.slab&&loc.holder!=='slab')){let Q=loc.c;try{const ch=CC.chaseBorder(D,Q,CC.SIZES[cfg.size]||CC.SIZES.std);if(ch&&ch.support>=.35)Q=ch.c}catch(e){}
+      try{r=await runAnalyze(D,{size:cfg.size,corners:Q});r.byAI=true}catch(e){r=r0}}
+    if(r)r.holder=loc.holder}
+  return r}
+async function loadSource(side,el,o={}){const{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Finding the card…');else $('#ldt').textContent='Finding the card…';let r=null;try{r=await locateAndMeasure(c,D,o)}catch(e){}if(own)loading(false);
   return setSource(side,{c,D},false,{...o,pre:r})}
 function loading(t){const el=$('#ld');if(t){$('#ldt').textContent=t;el.hidden=false;$('#stage').style.minHeight=Math.max(320,$('#stage').offsetHeight)+'px'}else{el.hidden=true;$('#stage').style.minHeight=''}}
 function loadBlob(blob,side,o={}){if(!blob)return Promise.resolve();return new Promise(done=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=async()=>{try{side=await loadSource(side,im,o);URL.revokeObjectURL(u);zoom=null;sel=null;if(corners)setCorners(false);corners=false;if(side!==cur)setSide(side);else render(true);guessCorners(side)}finally{done()}};im.onerror=()=>{say('That file could not be read as an image.',1);done()};im.src=u})}
