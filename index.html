@@ -156,14 +156,19 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .chip small{font-size:12px;color:var(--mut);font-weight:600}
 .chip b{font-size:17px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}.chip[aria-pressed=true] small{color:inherit;opacity:.7}
-.dock{background:light-dark(#e9e8e3,#0b0b0c);border-radius:0 0 14px 14px;padding:0 6px 6px}
+.tbar{position:sticky;top:0;z-index:6;background:var(--card);padding:6px 0 8px;margin-top:8px}
+.tbar .dk{box-shadow:none;background:var(--soft)}.tbar .dk .ic{min-height:48px}.tbar .dk .ic:hover,.tbar .dk .ic:active{background:var(--card)}
+.tbar .key{justify-content:center;margin-top:6px;font-size:12px}
+.dock{position:sticky;bottom:0;z-index:6;background:var(--card);padding:8px 0 calc(6px + env(safe-area-inset-bottom))}.dock.off{display:none!important}
+.dock .dk{box-shadow:0 -2px 10px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.08)}
+.ng{display:flex;gap:6px;flex:none}.dock .nl{text-align:left;padding-left:10px}.dock .nl b{display:block;color:var(--ink);font-size:17px}
 .dk{display:flex;gap:4px;background:var(--card);border-radius:12px;padding:4px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .dk[hidden]{display:none}
 .dk .ic{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px;background:none;font-size:12px;font-weight:700;color:var(--mut);border-radius:9px}
 .dk .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dk .ic:hover,.dk .ic:active{background:var(--soft);color:var(--ink)}
 .nud{align-items:center}
-.nb{width:56px;min-height:52px;padding:0;font-size:26px;font-weight:600;border-radius:10px;background:var(--soft);flex:none}
+.nb{width:52px;min-height:52px;padding:0;font-size:26px;font-weight:600;border-radius:10px;background:var(--soft);flex:none}
 .nb:active{background:var(--ink);color:var(--bg)}
 .nl{flex:1;text-align:center;font-size:14px;color:var(--mut);line-height:1.25;padding:0 4px}
 .nl b{display:block;color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
@@ -186,26 +191,27 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <div class="st2" id="sb"><button id="tb" class="tile" aria-pressed="false"><span class="th"><canvas id="tcb"></canvas></span><span class="tl"></span></button><button class="rp" data-rp="b" aria-label="Replace back photo" title="Replace photo" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button></div>
     </div>
   </div>
-  <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="eup">Scan card</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Photo library, camera or files · <a href="#" id="samp">try a sample card</a></p></div></div></div>
-  <div class="dock" id="dock" role="toolbar" aria-label="Card controls">
-    <div class="dk" id="dkTools">
+  <div class="tbar" id="tbar">
+    <div class="dk" id="dkTools" role="toolbar" aria-label="Card tools">
       <button id="mc" class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Corners</span></button>
       <button id="rot" class="ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Rotate</span></button>
       <button id="whole" class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/></svg><span>Is a scan</span></button>
       <button id="redo" class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg><span>Re-detect</span></button>
     </div>
+    <div class="key" id="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div>
+  </div>
+  <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="eup">Scan card</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Photo library, camera or files · <a href="#" id="samp">try a sample card</a></p></div></div></div>
+  <div class="dock" id="dock" role="toolbar" aria-label="Card controls">
     <div class="dk nud" id="dkNudge" hidden>
-      <button id="nm" class="nb" aria-label="Move line outward">−</button>
       <div class="nl" id="flab"></div>
-      <button id="np" class="nb" aria-label="Move line inward">+</button>
-      <button id="ndone" class="ok">Done</button>
+      <div class="ng"><button id="nm" class="nb" aria-label="Move line outward">−</button><button id="np" class="nb" aria-label="Move line inward">+</button><button id="ndone" class="ok">Done</button></div>
     </div>
     <div class="dk nud" id="dkCorners" hidden>
       <div class="nl">Drag the 4 corners onto the card's edges</div>
       <button id="cdone" class="ok">Done</button>
     </div>
   </div>
-  <div class="under" id="under"><div class="key" id="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div><p class="hint" id="hint">Drag a tab to move a line.</p></div>
+  <div class="under" id="under"><p class="hint" id="hint">Drag a tab to move a line.</p></div>
   <div class="score" id="score" hidden>
   <div class="psab" id="cand"><div class="pg"><small>PSA</small><b id="candg">–</b></div><div class="pt"><b id="candt"></b><span id="candp"></span><p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add to To Grade</button></p></div></div>
     <div class="chips" id="chips"></div>
@@ -443,7 +449,7 @@ function goView(v,instant){target=v;if(instant){view={...v};return}const from={.
 let L={};
 function layout(){
   const sd=S[cur],img=corners?sd.src:sd.rc;$('#empty').style.display=img?'none':'grid';$('#stage').classList.toggle('isempty',!img);cv.style.display=img?'block':'none';if(!img)return false;
-  const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=Math.max(300,innerHeight*(innerWidth<700?.74:.8)),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
+  const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=Math.max(300,innerWidth<700?innerHeight-230:innerHeight*.8-120),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
   let w=box,h=w/a;if(h>maxH){h=maxH;w=h*a}const dpr=devicePixelRatio||1;w=Math.round(w);h=Math.round(h);
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
   L={dpr,cw:w,ch:h,img};return true;
@@ -469,13 +475,16 @@ function draw(){
   for(const s of sides){const{o,i}=r.lines[s],on=x=>sel&&sel.s===s&&sel.w===x;
     // border band
     cx.fillStyle='rgba(255,45,138,.10)';if(vert(s))cx.fillRect(X(Math.min(o,i)),0,Math.abs(i-o)*k,cv.height);else cx.fillRect(0,Y(Math.min(o,i)),cv.width,Math.abs(i-o)*k);
-    for(const w of['o','i']){const p=r.lines[s][w],path=()=>{cx.beginPath();if(vert(s)){cx.moveTo(X(p),0);cx.lineTo(X(p),cv.height)}else{cx.moveTo(0,Y(p));cx.lineTo(cv.width,Y(p))}};path();cx.strokeStyle='rgba(0,0,0,.45)';cx.lineWidth=(on(w)?5:4)*dpr;cx.stroke();path();cx.strokeStyle=w==='o'?'#16d6f0':'#ff2d8a';cx.lineWidth=(on(w)?3:2)*dpr;cx.stroke()}
+    for(const w of['o','i']){const p=r.lines[s][w],path=()=>{cx.beginPath();if(vert(s)){cx.moveTo(X(p),0);cx.lineTo(X(p),cv.height)}else{cx.moveTo(0,Y(p));cx.lineTo(cv.width,Y(p))}};cx.save();if(sel&&!on(w))cx.globalAlpha=.4;path();cx.strokeStyle='rgba(0,0,0,.45)';cx.lineWidth=(on(w)?6:4)*dpr;cx.stroke();path();cx.strokeStyle=w==='o'?'#16d6f0':'#ff2d8a';cx.lineWidth=(on(w)?3.5:2)*dpr;cx.stroke();cx.restore()}
     if(zoom){const a=vert(s)?cv.height*.4:cv.width*.4,p1=vert(s)?X(o):Y(o),p2=vert(s)?X(i):Y(i),hd=8*dpr;cx.strokeStyle='#fff';cx.fillStyle='#fff';cx.lineWidth=2*dpr;cx.beginPath();vert(s)?(cx.moveTo(p1,a),cx.lineTo(p2,a)):(cx.moveTo(a,p1),cx.lineTo(a,p2));cx.stroke();
       for(const[q,d]of[[p1,Math.sign(p1-p2)],[p2,Math.sign(p2-p1)]]){cx.beginPath();if(vert(s)){cx.moveTo(q,a);cx.lineTo(q-d*hd,a-hd*.6);cx.lineTo(q-d*hd,a+hd*.6)}else{cx.moveTo(a,q);cx.lineTo(a-hd*.6,q-d*hd);cx.lineTo(a+hd*.6,q-d*hd)}cx.closePath();cx.fill()}}
     // tabs
-    for(const w of['o','i']){const t=tabPos(r,s,w),c=w==='o'?'#0fb8d0':'#ff2d8a',W=(vert(s)?22:40)*dpr,H=(vert(s)?40:22)*dpr,x=t.x*dpr-W/2,y=t.y*dpr-H/2;
-      cx.fillStyle=c;cx.beginPath();cx.roundRect(x,y,W,H,8*dpr);cx.fill();if(on(w)){cx.strokeStyle='#fff';cx.lineWidth=2.5*dpr;cx.stroke()}
-      cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.5*dpr;cx.beginPath();for(const d of[-4,0,4]){if(vert(s)){cx.moveTo(t.x*dpr-5*dpr,t.y*dpr+d*dpr);cx.lineTo(t.x*dpr+5*dpr,t.y*dpr+d*dpr)}else{cx.moveTo(t.x*dpr+d*dpr,t.y*dpr-5*dpr);cx.lineTo(t.x*dpr+d*dpr,t.y*dpr+5*dpr)}}cx.stroke()}
+    for(const w of['o','i']){const act=on(w),dim=sel&&!act,sc2=act?1.3:1,t=tabPos(r,s,w),c=w==='o'?'#0fb8d0':'#ff2d8a',W=(vert(s)?22:40)*dpr*sc2,H=(vert(s)?40:22)*dpr*sc2,x=t.x*dpr-W/2,y=t.y*dpr-H/2;
+      cx.save();if(dim)cx.globalAlpha=.35;
+      // the handle being edited: white with a coloured ring and a soft halo, so it reads as "active"
+      if(act){cx.fillStyle=w==='o'?'rgba(15,184,208,.35)':'rgba(255,45,138,.35)';cx.beginPath();cx.roundRect(x-6*dpr,y-6*dpr,W+12*dpr,H+12*dpr,12*dpr);cx.fill();cx.fillStyle='#fff';cx.beginPath();cx.roundRect(x,y,W,H,9*dpr);cx.fill();cx.strokeStyle=c;cx.lineWidth=3*dpr;cx.stroke()}
+      else{cx.fillStyle=c;cx.beginPath();cx.roundRect(x,y,W,H,8*dpr);cx.fill()}
+      cx.strokeStyle=act?c:'rgba(255,255,255,.9)';cx.lineWidth=(act?2:1.5)*dpr;cx.beginPath();for(const d of[-4,0,4]){if(vert(s)){cx.moveTo(t.x*dpr-5*dpr,t.y*dpr+d*dpr);cx.lineTo(t.x*dpr+5*dpr,t.y*dpr+d*dpr)}else{cx.moveTo(t.x*dpr+d*dpr,t.y*dpr-5*dpr);cx.lineTo(t.x*dpr+d*dpr,t.y*dpr+5*dpr)}}cx.stroke();cx.restore()}
     // measurement label
     const txt=m.mm[s].toFixed(2)+' mm',fs=(zoom?18:13)*dpr;cx.font=`800 ${fs}px Manrope,sans-serif`;const tw=cx.measureText(txt).width+16*dpr,th=fs+12*dpr;
     let lx,ly;const inner=r.lines[s].i;
@@ -648,7 +657,7 @@ function results(){
   const ax=(a,b,t,sh)=>{const lim=psaLim(cur),w=Math.max(sh,100-sh),inz=Math.round(w)<=lim,pos=Math.max(2,Math.min(98,50+(sh-50)*(50/Math.max(lim-50+10,15))));const zl=50-(lim-50)*(50/Math.max(lim-50+10,15));
     return`<div class="rr"><div class="rh"><small>${t}</small><b>${m?pr(w):'—'}</b></div>${m?`<div class="tr" title="PSA 10 zone up to ${lim}/${100-lim}"><span class="zn" style="left:${zl}%;right:${zl}%"></span><span class="mid"></span><span class="dot${inz?'':' out'}" style="left:${pos}%"></span></div><div class="ends"><span>${NM[a]}</span><span>${NM[b]}</span></div>`:''}</div>`};
   $('#chips').innerHTML=m?ax('L','R','Left / Right',m.pl)+ax('T','B','Top / Bottom',m.pt):'';
-  $('#dkTools').hidden=corners||!!sel;$('#dkNudge').hidden=corners||!sel;$('#dkCorners').hidden=!corners;
+  $('#dkTools').hidden=corners;$('#dkNudge').hidden=corners||!sel;$('#dkCorners').hidden=!corners;$('#dock').classList.toggle('off',!corners&&!sel);
   if(sel&&m)$('#flab').innerHTML=`${NM[sel.s]} ${sel.w==='o'?'card edge':'border'}<b>${m.mm[sel.s].toFixed(2)} mm</b>`;
   const ab=AIB[cur];$('#hint').textContent=ab&&ab.state==='busy'&&!sel&&!corners?'AI is checking the borders…':ab&&ab.state==='done'&&!sel&&!corners&&!zoom?(ab.moved?`AI corrected ${ab.moved} border${ab.moved>1?'s':''}. Drag a tab to adjust.`:'AI confirmed the borders. Drag a tab to adjust.'):corners?'':sel?'Fine-tune with − / +, or keep dragging.':zoom?'Tap the measurement again to zoom out.':'Drag a tab to move a line.';
   thumb('f',mf);thumb('b',mb);
@@ -656,12 +665,12 @@ function results(){
   $('#gl').innerHTML=G.map(g=>{const n=g.best?g.best.split(' '):['—'],cls=g.best==null?'':g.top?'t':g.bestIdx>=0&&g.bestIdx<=2?'m':'l';
     return`<div class="gr${g.id==='psa'?' psa':''}"><div class="nm">${g.name}</div><div class="dt">Front <b>${esc(g.front??'add photo')}</b> · Back <b>${esc(g.back??'add photo')}</b>${g.withLeeway?`<br>${esc(g.withLeeway)} possible with leeway`:''}${g.borderlineUp?`<br><span class="tag">Borderline: ${esc(g.borderlineUp)} possible</span>`:g.borderlineDown?`<br><span class="tag">Borderline</span>`:''}</div><div class="pill ${cls}"><b>${esc(n[0])}</b><small>${esc(n.slice(1).join(' ')||' ')}</small></div></div>`}).join('');
   verdict(G,mf,mb);if(savedId)syncSaved();mine();idUI();
-  const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#chips','#dock','#under'])$(q).style.display=hc?'':'none';
+  const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#chips','#dock','#under','#tbar'])$(q).style.display=hc?'':'none';
   $('#basis').textContent=hf&&hb?'':hf?'front only':hb?'back only':'';
   $('#fupf').hidden=hf;$('#fupb').hidden=hb;
   $('#fileb').textContent=!hf?'Upload front':!hb?'Upload back':`Replace ${cur==='f'?'front':'back'}`;
   for(const sd of['f','b']){const t=$(sd==='f'?'#tf':'#tb'),has=!!S[sd].src;t.classList.toggle('empty',!has);const w=t.parentNode;w.classList.toggle('on',cur===sd);w.classList.toggle('has',has);t.querySelector('.tl').innerHTML=(has?(sd==='f'?'Front':'Back')+'<span class="ok">✓</span>':`Add ${sd==='f'?'front':'back'}`);$(`.rp[data-rp="${sd}"]`).hidden=!(has&&cur===sd);tileThumb(sd)}
-  $('#key').style.display=hc?'':'none';const any=hf||hb;for(const q of['.box.report','.box.grades'])$(q).hidden=!any;document.body.classList.toggle('nocard',!any);$('.cardbox .top').style.display=any?'':'none';
+const any=hf||hb;for(const q of['.box.report','.box.grades'])$(q).hidden=!any;document.body.classList.toggle('nocard',!any);$('.cardbox .top').style.display=any?'':'none';
   $('.add').hidden=!(hf||hb);$('#fileb').hidden=true;$('#camb').textContent='Scan another card';$('#elnk').hidden=hf||hb;$('#eup').textContent=!(hf||hb)?'Scan card':`Scan the ${cur==='f'?'front':'back'}`;
   if(!hf&&!hb)$('#gl').innerHTML='<p class="mut" style="margin:4px 0 14px">Upload the front of your card to see the scores.</p>';
 }
