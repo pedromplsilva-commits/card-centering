@@ -102,8 +102,8 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 #stage{position:relative;display:flex;justify-content:center;background:light-dark(#e9e8e3,#0b0b0c);border-radius:14px 14px 0 0;padding:6px;min-height:320px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #stage.busy::after{content:'';position:absolute;top:12px;right:12px;width:18px;height:18px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#16d6f0;animation:spin .7s linear infinite;pointer-events:none}@keyframes spin{to{transform:rotate(360deg)}}
 .cardbox,.cardbox *:not(input):not(textarea):not(select){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.cardbox button{touch-action:manipulation}body.dragging{-webkit-user-select:none;user-select:none}
-#ld{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border-radius:inherit;background:light-dark(rgba(233,232,227,.86),rgba(11,11,12,.86));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .2s}#ld[hidden]{display:none}
-#ld .lc{text-align:center}#ld p{margin:18px 0 0;font-weight:700;font-size:15px;color:var(--ink)}
+#ld{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border-radius:inherit;background:rgba(14,14,16,.82);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .2s}#ld[hidden]{display:none}
+#ld .lc{text-align:center}#ld p{margin:18px 0 0;font-weight:700;font-size:15px;color:#fff}
 .lcard{width:64px;height:89px;margin:0 auto;position:relative;transform-style:preserve-3d;animation:flip 1.6s cubic-bezier(.6,0,.4,1) infinite;perspective:400px}
 .lcard i{position:absolute;inset:0;border-radius:6px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 6px 16px rgba(0,0,0,.25)}
 .lcard .f{background:#f3cf3c;border:5px solid #f3cf3c;background-clip:padding-box}.lcard .f::before{content:'';position:absolute;inset:5px 4px 28px;border-radius:2px;background:linear-gradient(135deg,#7cc3ff,#ff8a5c)}.lcard .f::after{content:'';position:absolute;left:4px;right:4px;bottom:6px;height:14px;border-radius:2px;background:rgba(255,255,255,.75)}
@@ -138,6 +138,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .psab.t .pg{background:var(--ok);color:#fff}.psab.t .pg small{color:#fff;opacity:.85}
 .psab .pt{flex:1;line-height:1.3;font-size:13px;opacity:.9}.psab .pt b{display:block;font-size:15px;opacity:1}
 .psab .sug{margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;opacity:.95}.psab .sug .lnk{background:none;border:0;padding:0;min-height:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.psab .sug .lnk:disabled{text-decoration:none;cursor:default}
+#stage.isempty{background:transparent}
 #empty .ew{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(280px,100%)}
 #empty .eic svg{width:46px;height:46px;fill:none;stroke:var(--mut);stroke-width:1.6;stroke-linecap:round;margin-bottom:6px}
 #empty .big,#empty .sec{width:100%}
@@ -425,7 +426,7 @@ let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=f
 async function loadSource(side,el,o={}){const{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Measuring the card…');else $('#ldt').textContent='Measuring the card…';let r=null;try{r=await runAnalyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(own)loading(false);
   return setSource(side,{c,D},false,{...o,pre:r})}
 function loading(t){const el=$('#ld');if(t){$('#ldt').textContent=t;el.hidden=false;$('#stage').style.minHeight=Math.max(320,$('#stage').offsetHeight)+'px'}else{el.hidden=true;$('#stage').style.minHeight=''}}
-function loadBlob(blob,side){if(!blob)return Promise.resolve();return new Promise(done=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=async()=>{try{side=await loadSource(side,im);URL.revokeObjectURL(u);zoom=null;sel=null;if(corners)setCorners(false);corners=false;if(side!==cur)setSide(side);else render(true);guessCorners(side)}finally{done()}};im.onerror=()=>{say('That file could not be read as an image.',1);done()};im.src=u})}
+function loadBlob(blob,side,o={}){if(!blob)return Promise.resolve();return new Promise(done=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=async()=>{try{side=await loadSource(side,im,o);URL.revokeObjectURL(u);zoom=null;sel=null;if(corners)setCorners(false);corners=false;if(side!==cur)setSide(side);else render(true);guessCorners(side)}finally{done()}};im.onerror=()=>{say('That file could not be read as an image.',1);done()};im.src=u})}
 function say(t,err){const m=$('#msg');m.textContent=t;m.classList.toggle('err',!!err)}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);say('Copied to the clipboard.')}catch(e){say('Copy was blocked by the browser.',1)}};
 
@@ -441,7 +442,7 @@ function goView(v,instant){target=v;if(instant){view={...v};return}const from={.
 // ---------- draw ----------
 let L={};
 function layout(){
-  const sd=S[cur],img=corners?sd.src:sd.rc;$('#empty').style.display=img?'none':'grid';cv.style.display=img?'block':'none';if(!img)return false;
+  const sd=S[cur],img=corners?sd.src:sd.rc;$('#empty').style.display=img?'none':'grid';$('#stage').classList.toggle('isempty',!img);cv.style.display=img?'block':'none';if(!img)return false;
   const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=Math.max(300,innerHeight*(innerWidth<700?.74:.8)),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
   let w=box,h=w/a;if(h>maxH){h=maxH;w=h*a}const dpr=devicePixelRatio||1;w=Math.round(w);h=Math.round(h);
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
@@ -580,10 +581,10 @@ function shapeScore(r,D){const C=r&&r.corners;if(!C||C.length!==4)return 0;const
 async function pickPhotos(blobs){
   const cands=[];
   for(const blob of blobs){try{const im=await blobImg(blob),w=im.naturalWidth,h=im.naturalHeight;if(Math.min(w,h)<260)continue;const asp=w/h;if(asp>.92&&asp<1.08&&Math.max(w,h)<500)continue;
-    const{c,D}=smallData(im,700);let r=null;try{r=await runAnalyze(D,{size:cfg.size})}catch(e){}if(!r)continue;
-    let back=false;try{back=!!CC.backScore(r).back}catch(e){}cands.push({blob,c,score:shapeScore(r,D),back})}catch(e){}}
+    const{c,D}=smallData(im,700);let r=null;try{r=await runAnalyze(D,{size:cfg.size})}catch(e){}
+    let back=false;try{back=!!(r&&CC.backScore(r).back)}catch(e){}cands.push({blob,c,score:r?shapeScore(r,D):0,back})}catch(e){}}
   const out={total:blobs.length,front:null,back:null,by:'shape'};if(!cands.length)return out;
-  const pool=cands.filter(x=>x.score>.08).sort((a,b)=>b.score-a.score).slice(0,8);
+  const pool=cands.slice().sort((a,b)=>b.score-a.score).slice(0,8);
   if(pool.length&&!SAMPLE&&cfg.proxy){try{
     const thumbs=await Promise.all(pool.map(x=>{const t=document.createElement('canvas'),s=Math.min(1,480/Math.max(x.c.width,x.c.height));t.width=Math.round(x.c.width*s);t.height=Math.round(x.c.height*s);t.getContext('2d').drawImage(x.c,0,0,t.width,t.height);return new Promise(r=>t.toBlob(r,'image/jpeg',.85))}));
     const ans=await Promise.race([askVision(`These ${pool.length} photos (numbered 1 to ${pool.length} in the order given) come from one listing of a single trading card.
@@ -592,8 +593,16 @@ Prefer: the whole card visible, photographed straight-on from directly above (no
 Never pick: profile pictures, people, packaging, screenshots, several cards together, or close-ups that crop the card.
 Reply with only JSON: {"front":1,"back":2}. Use null when no photo shows that side clearly.`,thumbs),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),20000))]);
     const ix=v=>{const n=parseInt(v,10);return n>=1&&n<=pool.length?pool[n-1]:null};const f=ix(ans&&ans.front),b=ix(ans&&ans.back);
-    if(ans&&('front' in ans||'back' in ans)){out.front=f;out.back=b!==f?b:null;out.by='ai';if(out.front&&out.front.back&&!(out.back&&out.back.back))[out.front,out.back]=[out.back,out.front];return out}}catch(e){}}
-  out.back=pool.filter(x=>x.back)[0]||null;out.front=pool.filter(x=>!x.back)[0]||null;return out}
+    if(ans&&('front' in ans||'back' in ans)){out.front=f;out.back=b!==f?b:null;out.by='ai'}}catch(e){}}
+  return complete(out,cands)}
+// never leave a side empty when the listing has another photo: fill the gap with the best remaining photo,
+// preferring one that looks like a card back for the back and one that doesn't for the front
+function complete(out,cands){const rest=()=>cands.filter(x=>x!==out.front&&x!==out.back).sort((a,b)=>b.score-a.score);
+  if(out.front&&out.front.back&&!(out.back&&out.back.back))[out.front,out.back]=[out.back||null,out.front];
+  if(!out.back){const r=rest();out.back=r.find(x=>x.back)||(out.front?r[0]:r.find(x=>x.back))||null}
+  if(!out.front){const r=rest();out.front=r.find(x=>!x.back)||r[0]||null}
+  if(!out.back){const r=rest();out.back=r[0]||null}
+  return out}
 
 // Several photos at once (a listing, or several files uploaded together): load only the best front and back.
 async function loadPicked(blobs,fromLink){
@@ -601,7 +610,7 @@ async function loadPicked(blobs,fromLink){
   const pick=await pickPhotos(blobs);
   if(!pick.front&&!pick.back){if(fromLink)throw new Error('none of the photos shows a whole card');say('None of the photos shows a whole card clearly.',1);return}
   const shown=[['Front',pick.front],['Back',pick.back]].filter(x=>x[1]);
-  $('#ldt').textContent='Measuring the card…';if(pick.front)await loadBlob(pick.front.blob,'f');if(pick.back)await loadBlob(pick.back.blob,'b');if(pick.front&&cur!=='f')setSide('f');
+  $('#ldt').textContent='Measuring the card…';if(pick.front)await loadBlob(pick.front.blob,'f',{keep:true});if(pick.back)await loadBlob(pick.back.blob,'b',{keep:true});if(pick.front&&cur!=='f')setSide('f');
   const skipped=pick.total-shown.length;
   toast(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`)}finally{if(own)loading(false)}}
 // bottom sheet: lock the page behind it and keep the sheet sitting right on top of the on-screen keyboard
