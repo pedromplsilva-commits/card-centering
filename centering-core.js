@@ -108,10 +108,65 @@
   // ---------- 1. Find the card's cut edges in the photo ----------
   // Two independent finders: colour blob (great on plain mats) and straight-edge lines (busy backgrounds, sleeves, dark-on-dark).
   // Each answer is rated by how well all four sides sit on real edges; the better one wins.
+  // High-contrast helpers: the photo is redrawn as black-and-white "border maps" — one per border colour family (yellow,
+  // silver-grey, blue), with the light evened out — so the card's rim stands out sharply from any background, sleeve or glare.
+  // The straight-edge and shape finders then run on those maps; the outline whose rim is most clearly a card border wins.
+  function borderMaps(D) {
+    const cm = colourMaps(D), { w, h, M } = cm, out = {};
+    for (const fam in M) { const A = M[fam], data = new Uint8ClampedArray(w * h * 4); let on = 0;
+      for (let i = 0; i < w * h; i++) { const v = A[i] ? 255 : 0; on += A[i]; data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = v; data[i * 4 + 3] = 255 }
+      if (on > w * h * .01 && on < w * h * .85) out[fam] = { width: w, height: h, data } }
+    return { cm, maps: out };
+  }
+  function enhancedCandidates(D, size) {
+    const { cm, maps } = borderMaps(D), k = 1 / cm.sc, up = q => ({ x: (q.x + .5) * k - .5, y: (q.y + .5) * k - .5 }), C = [];
+    for (const fam in maps) { const m = maps[fam];
+      try { const e = findCardEdges(m, size); if (e && e.c) C.push({ c: e.c.map(up), src: 'edges:' + fam }); if (e && e.all) for (const x of e.all.slice().sort((a, b) => b.ms * b.area - a.ms * a.area).slice(0, 6)) C.push({ c: x.P.map(up), src: 'cand:' + fam }) } catch (er) {}
+      try { const b = findCardBlob(m, size, {}); if (b && b.c && !b.tight) C.push({ c: b.c.map(up), src: 'blob:' + fam }) } catch (er) {} }
+    return { cm, C };
+  }
+  // local contrast: each pixel against its neighbourhood (≈ 8 % of the photo), so a dark card on a dark mat or a pale card on
+  // white still has crisp edges; colour is kept, only light is evened out
+  function contrastImage(D) {
+    const W = D.width, H = D.height, sc = Math.min(1, 900 / Math.max(W, H)), w = Math.round(W * sc), h = Math.round(H * sc), n = w * h, L = new Float32Array(n), C = new Float32Array(n * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = samp(D, (x + .5) / sc - .5, (y + .5) / sc - .5), i = y * w + x; C[i * 3] = p[0]; C[i * 3 + 1] = p[1]; C[i * 3 + 2] = p[2]; L[i] = .299 * p[0] + .587 * p[1] + .114 * p[2] }
+    const r = Math.max(4, Math.round(Math.max(w, h) * .04)), box = A => { const T = new Float32Array(n), O = new Float32Array(n);
+      for (let y = 0; y < h; y++) { let acc = 0; for (let x = -r; x <= r; x++) acc += A[y * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { T[y * w + x] = acc / (2 * r + 1); acc += A[y * w + Math.min(w - 1, x + r + 1)] - A[y * w + Math.max(0, x - r)] } }
+      for (let x = 0; x < w; x++) { let acc = 0; for (let y = -r; y <= r; y++) acc += T[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++) { O[y * w + x] = acc / (2 * r + 1); acc += T[Math.min(h - 1, y + r + 1) * w + x] - T[Math.max(0, y - r) * w + x] } } return O };
+    const m = box(L), sq = new Float32Array(n); for (let i = 0; i < n; i++) sq[i] = L[i] * L[i]; const m2 = box(sq), data = new Uint8ClampedArray(n * 4);
+    for (let i = 0; i < n; i++) { const sd = Math.sqrt(Math.max(1, m2[i] - m[i] * m[i])), z = (L[i] - m[i]) / (sd + 8), g = Math.max(.15, Math.min(4, (128 + 60 * z) / Math.max(1, L[i])));
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.max(0, Math.min(255, C[i * 3 + c] * g)); data[i * 4 + 3] = 255 }
+    return { img: { width: w, height: h, data }, sc };
+  }
+  // every outline the finders can propose, on the photo and on its high-contrast version
+  const quadArea = Q => { let a = 0; for (let k = 0; k < 4; k++) { const p = Q[k], q = Q[(k + 1) % 4]; a += p.x * q.y - q.x * p.y } return Math.abs(a) / 2 };
+  function pickClean(D, size, f0) {
+    const ca = size[0] / size[1], cands = [], add = (c, src) => { if (c && c.length === 4 && c.every(p => isFinite(p.x) && isFinite(p.y))) cands.push({ c, src }) };
+    if (f0 && f0.c && !f0.tight) add(f0.c, 'base');
+    const { img, sc } = contrastImage(D), up = q => ({ x: (q.x + .5) / sc - .5, y: (q.y + .5) / sc - .5 });
+    try { const e = findCardEdges(img, size); if (e && e.c) add(e.c.map(up), 'contrast-edges'); if (e && e.all) for (const x of e.all.slice().sort((a, b) => b.ms * b.area - a.ms * a.area).slice(0, 5)) add(x.P.map(up), 'contrast-cand') } catch (er) {}
+    try { const b = findCardBlob(img, size, {}); if (b && b.c && !b.tight) add(b.c.map(up), 'contrast-blob') } catch (er) {}
+    let best = null, base = null;
+    for (const q of cands) { const Q = q.c, sl = [0, 1, 2, 3].map(k => dist(Q[k], Q[(k + 1) % 4])), sh = Math.min(sl[0] + sl[2], sl[1] + sl[3]) / Math.max(sl[0] + sl[2], sl[1] + sl[3]); if (Math.abs(sh - ca) > .08) continue;
+      const ch = chaseBorder(D, Q, size); if (!ch) { if (q.src === 'base') base = { ...q, sc: 0 }; continue }
+      const sc2 = ch.support * Math.exp(-ch.disp / 2.5) * Math.exp(-Math.pow((sh - ca) / .05, 2)), it = { ...q, ch, sc: sc2 };
+      if (q.src === 'base') base = it; if (!best || sc2 > best.sc) best = it }
+    if (best && best.src !== 'base' && (base ? best.ch.support >= .5 : best.ch.support >= .5 && quadArea(best.c) / (D.width * D.height) >= .45) && (!base || best.sc > base.sc * 1.3 + .05)) return { c: best.c, tight: false, by: best.src, slab: null };
+    return f0;
+  }
+  function bestByRim(D, size, cands, cm) {
+    const ca = size[0] / size[1]; let best = null;
+    for (const q of cands) { if (!q || !q.c || q.c.length !== 4) continue; const Q = q.c, sl = [0, 1, 2, 3].map(k => dist(Q[k], Q[(k + 1) % 4])), sh = Math.min(sl[0] + sl[2], sl[1] + sl[3]) / Math.max(sl[0] + sl[2], sl[1] + sl[3]);
+      if (Math.abs(sh - ca) > .08 || Math.min(...sl) < 20) continue; const r = rimScore(cm, Q, size), sc = r.score * Math.exp(-Math.pow((sh - ca) / .06, 2));
+      if (!best || sc > best.sc) best = { ...q, rim: r, sc } }
+    return best;
+  }
   // final step for every automatic outline: chase the printed border colour so the edges sit on the card itself
   // (not on a sleeve, a shadow or the plastic), then tidy the corners to sub-pixel
   function findCard(D, size, opt = {}) {
-    const f = findCardRaw(D, size, opt); if (opt.live || f.tight || !f.c) return f;
+    let f = findCardRaw(D, size, opt); if (opt.live) return f;
+    if (!opt.noContrast) try { f = pickClean(D, size, f) } catch (e) {}
+    if (f.tight || !f.c) return f;
     let ch = null; try { ch = chaseBorder(D, f.c, size) } catch (e) {}
     if (ch && ch.support >= .45) { const C = refineCorners(D, ch.c, Math.max(2, Math.round(dist(ch.c[0], ch.c[1]) / size[0] * .5))); return { ...f, c: C, chased: ch.fam } }
     return f;
