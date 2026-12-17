@@ -45,7 +45,7 @@ export default {
       if (url.pathname === '/lookup') return json(await lookup(url.searchParams, env));
       if (url.pathname === '/listing') {
         // Remember each listing's photos for a day, so trying it again doesn't hit the site again.
-        const key = new Request('https://cache.card-proxy/listing?u=' + encodeURIComponent(url.searchParams.get('url') || ''));
+        const key = new Request('https://cache.card-proxy/listing-v2?u=' + encodeURIComponent(url.searchParams.get('url') || ''));
         const hit = await caches.default.match(key).catch(() => null);
         if (hit) return json(await hit.json());
         const data = await listing(url.searchParams.get('url'), env);
@@ -245,6 +245,26 @@ async function ebayImages(url, env) {
   return { images, title: items[0] && items[0].title };
 }
 
+// Vinted serves every photo in several sizes under images1.vinted.net/t/<photo id>/<size>/...
+// Item photos come in portrait sizes (70x100, 150x210, 310x430); the seller's profile picture
+// comes in square sizes (50x50, 100x100, 310x310...). Keep the f800 copy of each item photo.
+function vintedPhotos(html) {
+  const groups = new Map();
+  for (const m of html.matchAll(/https?:\/\/images\d*\.vinted\.net\/t\/([^/"'\s]+)\/([^/"'\s]+)\/[^"'\s<>()\\]+/g)) {
+    const [u, id, size] = m;
+    if (!groups.has(id)) groups.set(id, { sizes: new Set(), big: null });
+    const g = groups.get(id);
+    g.sizes.add(size);
+    if (/^f\d+$/.test(size) && (!g.big || +size.slice(1) > +g.big.size.slice(1))) g.big = { u: u.replace(/&amp;/g, '&'), size };
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    const square = [...g.sizes].some((z) => { const d = z.match(/^(\d+)x(\d+)$/); return d && d[1] === d[2]; });
+    if (!square && g.big) out.push(g.big.u);
+  }
+  return out.slice(0, 24);
+}
+
 async function listing(u, env = {}) {
   const url = checkUrl(u);
   if (/(^|\.)(ebay\.[a-z.]+|ebay\.io|ebay\.to)$/.test(url.hostname) && !/ebayimg/.test(url.hostname)) {
@@ -291,11 +311,7 @@ async function listing(u, env = {}) {
       walk(JSON.parse(m[1]));
     } catch (e) {}
   }
-  if (/(^|\.)vinted\./.test(url.hostname)) {
-    // Vinted also lists the item's photos as "photos":[{..."url":...}] in its page data.
-    const block = html.match(/"photos"\s*:\s*\[([\s\S]{0,40000}?)\]\s*,\s*"/);
-    if (block) for (const m of block[1].matchAll(/"(?:full_size_url|url)"\s*:\s*"(https?:[^"]+vinted\.net[^"]+)"/g)) own.push(m[1]);
-  }
+  if (/(^|\.)vinted\./.test(url.hostname)) return { images: vintedPhotos(html) };
   const ownImgs = own.filter(Boolean).map((s) => s.replace(/&amp;/g, '&'));
   if (ownImgs.length) { found.clear(); ownImgs.forEach((s) => found.add(s)); }
   let images = [...found]
