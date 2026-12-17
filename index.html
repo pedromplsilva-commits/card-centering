@@ -60,7 +60,6 @@ body.locked{position:fixed;left:0;right:0;overflow:hidden}
 </style>
 <header><div class="wrap">
   <h1>Centering<span>.</span></h1>
-  <span class="mut" style="font-size:14px">Paste or drop a photo anywhere</span>
 </div>
 <div class="wrap">
   <div class="add">
@@ -80,6 +79,16 @@ body.locked{position:fixed;left:0;right:0;overflow:hidden}
 main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start;padding-bottom:20px}
 @media(max-width:900px){main .wrap{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){main .wrap{padding-inline:6px;gap:14px}.cardbox{padding:6px!important;border-radius:16px}#stage{padding:2px!important;border-radius:12px 12px 0 0}}
+.sides{display:flex;gap:10px;align-items:flex-start}
+.st2{display:flex;flex-direction:column;align-items:center;gap:4px}
+.tile{display:flex;align-items:center;gap:10px;min-height:0;height:64px;padding:6px 14px 6px 6px;border-radius:14px;background:var(--soft);border:2px solid transparent;font-size:15px;font-weight:800;color:var(--mut)}
+.tile[aria-pressed=true]{background:var(--card);border-color:var(--ink);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.tile canvas{width:37px;height:52px;border-radius:5px;background:var(--ln);flex:none}
+.tile.empty canvas{display:none}.tile.empty::before{content:'+';display:grid;place-items:center;width:37px;height:52px;border-radius:5px;border:2px dashed var(--ln);font-size:22px;font-weight:600;color:var(--mut);box-sizing:border-box}
+.tile .ok{color:var(--ok);margin-left:4px}
+.rp{min-height:0;height:auto;padding:2px 4px;background:none;border:0;font-size:12px;font-weight:800;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.rp[hidden]{display:none}
+.cardbox .key{margin-top:12px;justify-content:center}
+.box.report[hidden],.box.grades[hidden]{display:none!important}
 .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
 .seg button{min-height:38px;border-radius:9px;background:transparent;padding:0 18px;font-size:15px}
 .seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -153,8 +162,10 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 <main><div class="wrap">
 <section class="box cardbox" aria-label="Card">
   <div class="top">
-    <div class="seg" role="group" aria-label="Side"><button id="tf" aria-pressed="true">Front</button><button id="tb" aria-pressed="false">Back</button></div>
-    <div class="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div>
+    <div class="sides" role="group" aria-label="Side">
+      <div class="st2"><button id="tf" class="tile" aria-pressed="true"><canvas id="tcf"></canvas><span class="tl"></span></button><button class="rp" data-rp="f" aria-label="Replace front photo" hidden>Replace</button></div>
+      <div class="st2"><button id="tb" class="tile" aria-pressed="false"><canvas id="tcb"></canvas><span class="tl"></span></button><button class="rp" data-rp="b" aria-label="Replace back photo" hidden>Replace</button></div>
+    </div>
   </div>
   <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div><button class="up big" id="eup">Upload front photo</button><p class="mut" style="margin:10px 0 0;font-size:14px">or paste / drop it here · <a href="#" id="samp">try a sample card</a></p></div></div></div>
   <div class="dock" id="dock" role="toolbar" aria-label="Card controls">
@@ -178,6 +189,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
   <p class="hint" id="hint">Drag a tab to move a line. Tap a measurement to zoom in.</p>
   <div class="chips" id="chips"></div>
   <div class="psab" id="cand" hidden><div class="pg"><small>PSA</small><b id="candg">–</b></div><div class="pt"><b id="candt"></b><span id="candp"></span><p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add to To Grade</button></p></div></div>
+  <div class="key" id="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div>
 </section>
 
 <style>
@@ -391,7 +403,7 @@ function setSource(side,el,sample,o={}){const{c,D}=el&&el.D?el:toData(el);
     toast(`This photo matches the back of a Pokémon card, so it was moved to the Back section${had?' (replacing the previous back)':''}.`);return'b'}}
   if(side==='f'){S.ident=null;savedId=null;$('#idform')&&($('#idform').hidden=true)}Object.assign(S[side],{src:c,D,sample:!!sample,live:!!o.live});if(o.pre){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;setResult(side,o.pre)}else analyse(side);setTimeout(()=>aiBorders(side),0);if(side==='f'){if(idAvail())idWait=true;setTimeout(()=>autoId(),0)}return side}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;requestAnimationFrame(()=>el.classList.add('on'));clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('on');setTimeout(()=>el.hidden=true,300)},6000)}
-async function loadSource(side,el,o={}){const{c,D}=toData(el);say('Measuring…');busy(true);let r=null;try{r=await runAnalyze(D,{size:cfg.size,live:!!o.live})}catch(e){}busy(false);say('');
+async function loadSource(side,el,o={}){const{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Measuring the card…');else $('#ldt').textContent='Measuring the card…';let r=null;try{r=await runAnalyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(own)loading(false);
   return setSource(side,{c,D},false,{...o,pre:r})}
 function loading(t){const el=$('#ld');if(t){$('#ldt').textContent=t;el.hidden=false;$('#stage').style.minHeight=Math.max(320,$('#stage').offsetHeight)+'px'}else{el.hidden=true;$('#stage').style.minHeight=''}}
 function loadBlob(blob,side){if(!blob)return Promise.resolve();return new Promise(done=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=async()=>{try{side=await loadSource(side,im);URL.revokeObjectURL(u);zoom=null;sel=null;if(corners)setCorners(false);corners=false;if(side!==cur)setSide(side);else render(true);guessCorners(side)}finally{done()}};im.onerror=()=>{say('That file could not be read as an image.',1);done()};im.src=u})}
@@ -519,13 +531,17 @@ $('#rot').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.rotate(s
 $('#whole').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.wholeImage(sd.D,{size:cfg.size}));reset();aiBorders(cur);if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
 $('#redo').onclick=()=>{if(!S[cur].D)return;analyse(cur);reset();aiBorders(cur)};
 function reset(){zoom=null;sel=null;if(corners)setCorners(false);render(true)}
+function tileTap(s){if(!S[s].src)return pick(s);if(cur!==s)setSide(s)}
 function setSide(s){cur=s;$('#tf').setAttribute('aria-pressed',s==='f');$('#tb').setAttribute('aria-pressed',s==='b');zoom=null;sel=null;if(corners)setCorners(false);render(true)}
-$('#tf').onclick=()=>setSide('f');$('#tb').onclick=()=>setSide('b');
+$('#tf').onclick=()=>tileTap('f');$('#tb').onclick=()=>tileTap('b');document.querySelectorAll('.rp').forEach(b=>b.onclick=()=>pick(b.dataset.rp));
+// start over for a new card: forget both sides, the identification and the picked photos
+function newCard(){for(const sd of['f','b']){const o=S[sd];o.tok=(o.tok||0)+1;for(const k of Object.keys(o))if(k!=='tok')delete o[k];touched[sd].clear()}S.ident=null;savedId=null;idWait=false;idJob++;try{AIB.f=AIB.b=null}catch(e){}
+  $('#thumbs').innerHTML='';$('#idform')&&($('#idform').hidden=true);cur='f';$('#tf').setAttribute('aria-pressed','true');$('#tb').setAttribute('aria-pressed','false');zoom=null;sel=null;if(corners)setCorners(false);target=null;say('');render(true)}
 
 // ---------- inputs ----------
 let upTo='f';const want=()=>!S.f.src?'f':!S.b.src?'b':cur;
 function pick(side){upTo=side;$('#file').click()}
-$('#fileb').onclick=()=>pick(want());$('#camb').onclick=()=>{const side=want();if(canLive())startScan(side);else{upTo=side;$('#cam').click()}};$('#cam').onchange=e=>{loadBlob(e.target.files[0],upTo);e.target.value=''};$('#eup').onclick=()=>pick(cur);
+$('#fileb').onclick=()=>pick(want());$('#camb').onclick=()=>{if(S.f.src||S.b.src)newCard();const side=want();if(canLive())startScan(side);else{upTo=side;$('#cam').click()}};$('#cam').onchange=e=>{loadBlob(e.target.files[0],upTo);e.target.value=''};$('#eup').onclick=()=>pick(cur);
 $('#file').onchange=e=>{const fs=[...e.target.files].filter(f=>/^image\//.test(f.type));e.target.value='';if(fs.length>1)loadPicked(fs);else if(fs[0])loadBlob(fs[0],upTo)};
 $('#samp').onclick=e=>{e.preventDefault();sample()};
 addEventListener('dragover',e=>{e.preventDefault();$('#stage').classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#stage').classList.remove('over')});
@@ -562,14 +578,13 @@ Reply with only JSON: {"front":1,"back":2}. Use null when no photo shows that si
 
 // Several photos at once (a listing, or several files uploaded together): load only the best front and back.
 async function loadPicked(blobs,fromLink){
-  $('#thumbs').innerHTML='';say(`Checking ${blobs.length} photos for the straightest front and back…`);
+  $('#thumbs').innerHTML='';const own=$('#ld').hidden;if(own)loading('Picking the front and back…');try{
   const pick=await pickPhotos(blobs);
   if(!pick.front&&!pick.back){if(fromLink)throw new Error('none of the photos shows a whole card');say('None of the photos shows a whole card clearly.',1);return}
   const shown=[['Front',pick.front],['Back',pick.back]].filter(x=>x[1]);
-  shown.forEach(([lab,c])=>{const f=document.createElement('figure'),im=document.createElement('img');im.src=URL.createObjectURL(c.blob);im.alt=lab;const cap=document.createElement('figcaption');cap.textContent=lab;f.append(im,cap);$('#thumbs').append(f)});
-  if(fromLink)loading('Measuring the card…');if(pick.front)await loadBlob(pick.front.blob,'f');if(pick.back)await loadBlob(pick.back.blob,'b');if(pick.front&&cur!=='f')setSide('f');
+  $('#ldt').textContent='Measuring the card…';if(pick.front)await loadBlob(pick.front.blob,'f');if(pick.back)await loadBlob(pick.back.blob,'b');if(pick.front&&cur!=='f')setSide('f');
   const skipped=pick.total-shown.length;
-  toast(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`)}
+  toast(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`)}finally{if(own)loading(false)}}
 // bottom sheet: lock the page behind it and keep the sheet sitting right on top of the on-screen keyboard
 let lockY=0;function fitSheet(){const v=window.visualViewport,el=$('#drw');if(!v){el.style.removeProperty('--vvh');return}el.style.setProperty('--vvh',v.height+'px');el.style.setProperty('--vvt',v.offsetTop+'px')}
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{if(!$('#drw').hidden)fitSheet()});visualViewport.addEventListener('scroll',()=>{if(!$('#drw').hidden)fitSheet()})}
@@ -584,7 +599,7 @@ $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();c
   drawer(false);
   say('');loading('Importing listing…');$('#thumbs').innerHTML='';
   try{const r=await fetch(cfg.proxy+'/listing?url='+encodeURIComponent(url)),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));if(!j.images||!j.images.length)throw new Error('no photos found');
-    say(`Found ${j.images.length} photo${j.images.length>1?'s':''}. Picking the straightest front and back…`);loading('Loading photos…');
+    loading('Loading photos…');
     const blobs=(await Promise.all(j.images.slice(0,16).map(u=>fetch(cfg.proxy+'/img?u='+encodeURIComponent(u)).then(r=>r.ok?r.blob():null).catch(()=>null))));
     loading('Picking the front and back…');await loadPicked(blobs.filter(Boolean),true);loading(false);
   }catch(err){loading(false);say(`Couldn't import: ${String(err.message).replace(/[.\s]+$/,'')}. Instead, save the listing's photos and upload them all at once (the best front and back are picked for you), or long-press a photo, choose "Copy image address" and import that link.`,1)}};
@@ -617,10 +632,13 @@ function results(){
   $('#fupf').hidden=hf;$('#fupb').hidden=hb;
   $('#fileb').textContent=!hf?'Upload front':!hb?'Upload back':`Replace ${cur==='f'?'front':'back'}`;
   $('#eup').textContent=`Upload ${cur==='f'?'front':'back'} photo`;
-  $('#tf').innerHTML='Front'+(hf?'<span class="ok">✓</span>':'');$('#tb').innerHTML='Back'+(hb?'<span class="ok">✓</span>':'');
+  for(const sd of['f','b']){const t=$(sd==='f'?'#tf':'#tb'),has=!!S[sd].src;t.classList.toggle('empty',!has);t.querySelector('.tl').innerHTML=(has?(sd==='f'?'Front':'Back')+'<span class="ok">✓</span>':`Add ${sd==='f'?'front':'back'}`);$(`.rp[data-rp="${sd}"]`).hidden=!(has&&cur===sd);tileThumb(sd)}
+  $('#key').style.display=hc?'':'none';const any=hf||hb;for(const q of['.box.report','.box.grades'])$(q).hidden=!any;document.body.classList.toggle('nocard',!any);$('.cardbox .top').style.display=any?'':'none';
+  $('#fileb').hidden=hf||hb;$('#camb').textContent=hf||hb?'Scan another card':'Scan card';
   if(!hf&&!hb)$('#gl').innerHTML='<p class="mut" style="margin:4px 0 14px">Upload the front of your card to see the scores.</p>';
 }
 // ---------- report ----------
+function tileThumb(side){const c=$(side==='f'?'#tcf':'#tcb'),sd=S[side];if(!sd.r||!sd.rc)return;const key=sd.r;if(c._k===key)return;c._k=key;const dpr=devicePixelRatio||1;c.width=37*dpr;c.height=52*dpr;const x=c.getContext('2d'),r=sd.r;x.imageSmoothingQuality='high';x.drawImage(sd.rc,r.pad,r.pad,r.W,r.H,0,0,c.width,c.height)}
 function thumb(side,m){const fig=$(side==='f'?'#pf':'#pb'),c=fig.querySelector('canvas'),sd=S[side];fig.classList.toggle('on',cur===side);
   const dpr=devicePixelRatio||1,w=c.clientWidth||150,h=Math.round(w*94/69);c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
   fig.querySelector('span').textContent=m?`${pr(m.pl)} · ${pr(m.pt)}`:'Add photo';
