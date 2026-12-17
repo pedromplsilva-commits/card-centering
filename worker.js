@@ -190,6 +190,28 @@ async function listing(u) {
   const found = new Set();
   for (const m of html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)[^"']*["'][^>]+content=["']([^"']+)/gi)) found.add(m[1]);
   for (const m of html.matchAll(/https?:\/\/[^"'\s<>()]+?\.(?:jpe?g|png|webp)(?:\?[^"'\s<>()]*)?/gi)) found.add(m[0]);
+  // The listing's own photos, from its structured data (schema.org Product): this leaves out
+  // the seller's profile picture and photos of other listings shown on the page.
+  const own = [];
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const walk = (o) => {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) return o.forEach(walk);
+        const t = [].concat(o['@type'] || []);
+        if (t.includes('Product') && o.image) for (const im of [].concat(o.image)) own.push(typeof im === 'string' ? im : im && (im.url || im.contentUrl));
+        if (o['@graph']) walk(o['@graph']);
+      };
+      walk(JSON.parse(m[1]));
+    } catch (e) {}
+  }
+  if (/(^|\.)vinted\./.test(url.hostname)) {
+    // Vinted also lists the item's photos as "photos":[{..."url":...}] in its page data.
+    const block = html.match(/"photos"\s*:\s*\[([\s\S]{0,40000}?)\]\s*,\s*"/);
+    if (block) for (const m of block[1].matchAll(/"(?:full_size_url|url)"\s*:\s*"(https?:[^"]+vinted\.net[^"]+)"/g)) own.push(m[1]);
+  }
+  const ownImgs = own.filter(Boolean).map((s) => s.replace(/&amp;/g, '&'));
+  if (ownImgs.length) { found.clear(); ownImgs.forEach((s) => found.add(s)); }
   let images = [...found]
     .map((s) => s.replace(/&amp;/g, '&').replace(/\\u002F/g, '/'))
     .filter((s) => !/sprite|icon|logo|avatar|favicon/i.test(s))
@@ -204,6 +226,14 @@ async function listing(u) {
     images = images
       .filter((s) => /vinted\.net\//.test(s) && !/\/(?:50x50|100x100|150x150|310x310)\//.test(s))
       .map((s) => s.replace(/\/f\d+\//, '/f800/'));
+    // The same photo can appear in several sizes: keep one of each.
+    const seen = new Set();
+    images = images.filter((s) => {
+      const m = s.match(/\/t\/([^/]+)\//), k = m ? m[1] : s;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
   }
   return { images: [...new Set(images)].slice(0, 24) };
 }

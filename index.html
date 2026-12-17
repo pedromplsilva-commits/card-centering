@@ -49,7 +49,7 @@ header h1 span{color:var(--acc)}
 #msg{font-size:14px;margin:-6px 0 10px}#msg.err{color:var(--low)}
 #toast{position:fixed;left:50%;bottom:20px;z-index:50;width:min(92vw,440px);transform:translate(-50%,16px);opacity:0;transition:opacity .25s,transform .25s;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25)}#toast.on{opacity:1;transform:translate(-50%,0)}#toast[hidden]{display:none}
 #thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
-#thumbs figure{margin:0;flex:none;width:84px;text-align:center}
+#thumbs figure{margin:0;flex:none;width:84px;text-align:center}#thumbs img{width:84px;height:112px;object-fit:cover;border-radius:8px;display:block}#thumbs figcaption{font-size:12px;font-weight:700;color:var(--mut);padding-top:2px}
 #thumbs img{width:84px;height:110px;object-fit:cover;border-radius:10px;display:block}
 #thumbs button{min-height:30px;padding:0 8px;font-size:12px;margin-top:4px;border-radius:8px}
 </style>
@@ -515,6 +515,33 @@ addEventListener('dragover',e=>{e.preventDefault();$('#stage').classList.add('ov
 addEventListener('drop',e=>{e.preventDefault();$('#stage').classList.remove('over');const f=[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(f)loadBlob(f,S[cur].src?want():cur);else say('Drop an image file. Pictures dragged straight from another site need saving first.',1)});
 addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));if(it){e.preventDefault();loadBlob(it.getAsFile(),S[cur].src?want():cur)}});
 
+
+// ---------- choosing the front and back photo from a listing ----------
+// 1) drop small pictures (profile photos, icons); 2) find the card in each photo and score how straight,
+// flat and large it is; 3) ask the AI which photo is the clearest front and which is the back.
+function blobImg(b){return new Promise((res,rej)=>{const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+function smallData(im,max){const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,c.width,c.height);return{c,D:x.getImageData(0,0,c.width,c.height)}}
+function shapeScore(r,D){const C=r&&r.corners;if(!C||C.length!==4)return 0;const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),ang=(a,b,v)=>{const t=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;return v?Math.abs(Math.abs(t)-90):Math.min(Math.abs(t),180-Math.abs(t))};
+  const tilt=(ang(C[0],C[1])+ang(C[3],C[2])+ang(C[0],C[3],1)+ang(C[1],C[2],1))/4,pT=1-Math.min(d(C[0],C[1]),d(C[3],C[2]))/Math.max(d(C[0],C[1]),d(C[3],C[2])),pS=1-Math.min(d(C[0],C[3]),d(C[1],C[2]))/Math.max(d(C[0],C[3]),d(C[1],C[2]));
+  let area=0;for(let k=0;k<4;k++){const a=C[k],b=C[(k+1)%4];area+=a.x*b.y-b.x*a.y}area=Math.abs(area)/2/(D.width*D.height);
+  return(r.tight?.35:1)*Math.exp(-tilt/8)*Math.exp(-Math.max(pT,pS)/.07)*Math.min(1,area/.3)}
+async function pickPhotos(blobs){
+  const cands=[];
+  for(const blob of blobs){try{const im=await blobImg(blob),w=im.naturalWidth,h=im.naturalHeight;if(Math.min(w,h)<260)continue;const asp=w/h;if(asp>.92&&asp<1.08&&Math.max(w,h)<500)continue;
+    const{c,D}=smallData(im,700);let r=null;try{r=await runAnalyze(D,{size:cfg.size})}catch(e){}if(!r)continue;
+    let back=false;try{back=!!CC.backScore(r).back}catch(e){}cands.push({blob,c,score:shapeScore(r,D),back})}catch(e){}}
+  const out={total:blobs.length,front:null,back:null,by:'shape'};if(!cands.length)return out;
+  const pool=cands.filter(x=>x.score>.08).sort((a,b)=>b.score-a.score).slice(0,8);
+  if(pool.length&&!SAMPLE&&cfg.proxy){try{
+    const thumbs=await Promise.all(pool.map(x=>{const t=document.createElement('canvas'),s=Math.min(1,480/Math.max(x.c.width,x.c.height));t.width=Math.round(x.c.width*s);t.height=Math.round(x.c.height*s);t.getContext('2d').drawImage(x.c,0,0,t.width,t.height);return new Promise(r=>t.toBlob(r,'image/jpeg',.85))}));
+    const ans=await askVision(`These ${pool.length} photos (numbered 1 to ${pool.length} in the order given) come from one listing of a single trading card.
+Pick the ONE photo that best shows the card FRONT and the ONE that best shows the card BACK (a Pokémon card back is blue with a Poké Ball).
+Prefer: the whole card visible, photographed straight-on from directly above (not at an angle), flat, sharp, card filling much of the photo, no hand or fingers covering it, card alone (not several cards). A sleeve, toploader or graded slab is fine.
+Never pick: profile pictures, people, packaging, screenshots, several cards together, or close-ups that crop the card.
+Reply with only JSON: {"front":1,"back":2}. Use null when no photo shows that side clearly.`,thumbs);
+    const ix=v=>{const n=parseInt(v,10);return n>=1&&n<=pool.length?pool[n-1]:null};const f=ix(ans&&ans.front),b=ix(ans&&ans.back);
+    if(ans&&('front' in ans||'back' in ans)){out.front=f;out.back=b!==f?b:null;out.by='ai';return out}}catch(e){}}
+  out.back=pool.filter(x=>x.back)[0]||null;out.front=pool.filter(x=>!x.back)[0]||null;return out}
 function drawer(on){$('#drw').hidden=!on;document.body.style.overflow=on?'hidden':'';$('#dmsg').textContent='';if(on)setTimeout(()=>$('#lu').focus(),60);else $('#lnkb').focus()}
 $('#lnkb').onclick=()=>drawer(true);$('#dx').onclick=()=>drawer(false);$('#dbd').onclick=()=>drawer(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drw').hidden)drawer(false)});
@@ -524,10 +551,15 @@ $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();c
   drawer(false);
   say('Fetching listing…');$('#thumbs').innerHTML='';
   try{const r=await fetch(cfg.proxy+'/listing?url='+encodeURIComponent(url)),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));if(!j.images||!j.images.length)throw new Error('no photos found');
-    say(`${j.images.length} photo${j.images.length>1?'s':''} from “${j.title||'listing'}”. First two loaded as front and back.`);
-    const blobs=await Promise.all(j.images.slice(0,16).map(u=>fetch(cfg.proxy+'/img?u='+encodeURIComponent(u)).then(r=>r.ok?r.blob():null).catch(()=>null)));
-    blobs.forEach((b,i)=>{if(!b)return;const f=document.createElement('figure'),im=document.createElement('img');im.src=URL.createObjectURL(b);im.alt='Photo '+(i+1);const bf=document.createElement('button'),bb=document.createElement('button');bf.textContent='Front';bb.textContent='Back';bf.onclick=()=>loadBlob(b,'f');bb.onclick=()=>loadBlob(b,'b');f.append(im,bf,' ',bb);$('#thumbs').append(f)});
-    const ok=blobs.filter(Boolean);if(ok[0])loadBlob(ok[0],'f');if(ok[1])loadBlob(ok[1],'b');
+    say(`Found ${j.images.length} photo${j.images.length>1?'s':''}. Picking the straightest front and back…`);
+    const blobs=(await Promise.all(j.images.slice(0,16).map(u=>fetch(cfg.proxy+'/img?u='+encodeURIComponent(u)).then(r=>r.ok?r.blob():null).catch(()=>null))));
+    const pick=await pickPhotos(blobs.filter(Boolean));
+    if(!pick.front&&!pick.back)throw new Error('none of the photos shows a whole card');
+    const shown=[['Front',pick.front],['Back',pick.back]].filter(x=>x[1]);
+    shown.forEach(([lab,c])=>{const f=document.createElement('figure'),im=document.createElement('img');im.src=URL.createObjectURL(c.blob);im.alt=lab;const cap=document.createElement('figcaption');cap.textContent=lab;f.append(im,cap);$('#thumbs').append(f)});
+    if(pick.front)loadBlob(pick.front.blob,'f');if(pick.back)setTimeout(()=>loadBlob(pick.back.blob,'b'),pick.front?400:0);
+    const skipped=pick.total-shown.length;
+    say(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`);
   }catch(err){say(`Couldn't import: ${String(err.message).replace(/[.\s]+$/,'')}. Instead, open the listing, long-press a photo, choose "Copy image address" (or "Copy link") and import that link, or save the photo and upload it.`,1)}};
 $('#osz').value=cfg.size;$('#oct').value=cfg.ctype;$('#omt').value=cfg.method;
 $('#osz').onchange=e=>{cfg.size=e.target.value;store.set('size',cfg.size);for(const s of'fb')if(S[s].D)analyse(s);reset()};
