@@ -43,7 +43,16 @@ export default {
     try {
       if (url.pathname === '/vision' && req.method === 'POST') return json(await vision(req, env));
       if (url.pathname === '/lookup') return json(await lookup(url.searchParams, env));
-      if (url.pathname === '/listing') return json(await listing(url.searchParams.get('url'), env));
+      if (url.pathname === '/listing') {
+        // Remember each listing's photos for a day, so trying it again doesn't hit the site again.
+        const key = new Request('https://cache.card-proxy/listing?u=' + encodeURIComponent(url.searchParams.get('url') || ''));
+        const hit = await caches.default.match(key).catch(() => null);
+        if (hit) return json(await hit.json());
+        const data = await listing(url.searchParams.get('url'), env);
+        if (data.images && data.images.length)
+          await caches.default.put(key, new Response(JSON.stringify(data), { headers: { 'Cache-Control': 'max-age=86400' } })).catch(() => {});
+        return json(data);
+      }
       if (url.pathname === '/img') return await image(url.searchParams.get('u'), cors);
       return json({ error: 'not found' }, 404);
     } catch (e) {
@@ -245,14 +254,23 @@ async function listing(u, env = {}) {
   // A direct photo link (images1.vinted.net/... or i.ebayimg.com/...) needs no listing page.
   if (/(^|\.)(vinted\.net|ebayimg\.com)$/.test(url.hostname))
     return { images: [url.href.replace(/\/s-l\d+(\.\w+)/, '/s-l1600$1')], title: 'photo link' };
-  const r = await fetch(url, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-GB,en;q=0.9,pt;q=0.8',
-    },
-  });
-  if (r.status === 403 || r.status === 429) throw new Error(url.hostname + ' doesn\'t allow its pages to be fetched by the proxy');
+  // Vinted rate-limits requests (HTTP 429), sometimes only for a few seconds: wait as long as
+  // it asks (Retry-After, up to 8 s) and try again, at most twice.
+  let r;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    r = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml',
+        'Accept-Language': 'en-GB,en;q=0.9,pt;q=0.8',
+      },
+    });
+    if (r.status !== 429 || attempt === 2) break;
+    const wait = Math.min(8, Math.max(2, parseInt(r.headers.get('Retry-After'), 10) || 3 * (attempt + 1)));
+    await new Promise((res) => setTimeout(res, wait * 1000));
+  }
+  if (r.status === 429) throw new Error(url.hostname + ' is limiting requests from the proxy right now. Try again in a few minutes');
+  if (r.status === 403) throw new Error(url.hostname + ' doesn\'t allow its pages to be fetched by the proxy');
   if (!r.ok) throw new Error('listing returned ' + r.status);
   const html = (await r.text()).slice(0, 3_000_000).replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
   const found = new Set();
