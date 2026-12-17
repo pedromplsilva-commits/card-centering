@@ -80,13 +80,16 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 @media(max-width:900px){main .wrap{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){main .wrap{padding-inline:6px;gap:14px}.cardbox{padding:6px!important;border-radius:16px}#stage{padding:2px!important;border-radius:12px 12px 0 0}}
 .sides{display:flex;gap:10px;align-items:flex-start}
-.st2{display:flex;flex-direction:column;align-items:center;gap:4px}
-.tile{display:flex;align-items:center;gap:10px;min-height:0;height:64px;padding:6px 14px 6px 6px;border-radius:14px;background:var(--soft);border:2px solid transparent;font-size:15px;font-weight:800;color:var(--mut)}
-.tile[aria-pressed=true]{background:var(--card);border-color:var(--ink);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
-.tile canvas{width:37px;height:52px;border-radius:5px;background:var(--ln);flex:none}
-.tile.empty canvas{display:none}.tile.empty::before{content:'+';display:grid;place-items:center;width:37px;height:52px;border-radius:5px;border:2px dashed var(--ln);font-size:22px;font-weight:600;color:var(--mut);box-sizing:border-box}
+.st2{position:relative;display:flex;align-items:center;border-radius:16px;background:var(--soft);border:2px solid transparent;transition:background .15s,border-color .15s}
+.st2.on{background:var(--card);border-color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tile{display:flex;align-items:center;gap:10px;min-height:0;height:64px;padding:6px 14px 6px 6px;border-radius:14px;background:none;font-size:15px;font-weight:800;color:var(--mut)}
+.st2.on .tile{color:var(--ink)}.st2.has.on .tile{padding-right:6px}
+.tile .th{position:relative;flex:none;width:37px;height:52px;border-radius:6px;overflow:hidden;background:var(--ln)}.tile canvas{display:block;width:100%;height:100%}
+.tile.empty .th{background:none;border:2px dashed var(--ln);box-sizing:border-box;display:grid;place-items:center}.tile.empty canvas{display:none}.tile.empty .th::after{content:'+';font-size:22px;font-weight:600;color:var(--mut)}
 .tile .ok{color:var(--ok);margin-left:4px}
-.rp{min-height:0;height:auto;padding:2px 4px;background:none;border:0;font-size:12px;font-weight:800;color:var(--mut);text-decoration:underline;text-underline-offset:3px}.rp[hidden]{display:none}
+.rp{flex:none;display:grid;place-items:center;width:40px;min-height:40px;height:40px;margin:0 8px 0 2px;padding:0;border-radius:12px;background:var(--soft);color:var(--ink)}.rp[hidden]{display:none}
+.rp svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rp:active{transform:scale(.94)}
 .cardbox .key{margin-top:12px;justify-content:center}
 .box.report[hidden],.box.grades[hidden]{display:none!important}
 .seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
@@ -126,6 +129,12 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .psab.t .pg{background:var(--ok);color:#fff}.psab.t .pg small{color:#fff;opacity:.85}
 .psab .pt{flex:1;line-height:1.3;font-size:13px;opacity:.9}.psab .pt b{display:block;font-size:15px;opacity:1}
 .psab .sug{margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;opacity:.95}.psab .sug .lnk{background:none;border:0;padding:0;min-height:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.psab .sug .lnk:disabled{text-decoration:none;cursor:default}
+#empty .ew{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(280px,100%)}
+#empty .eic svg{width:46px;height:46px;fill:none;stroke:var(--mut);stroke-width:1.6;stroke-linecap:round;margin-bottom:6px}
+#empty .big,#empty .sec{width:100%}
+#empty .sec{min-height:52px;border-radius:14px;background:var(--card);border:1px solid var(--ln);font-size:16px;color:var(--ink)}#empty .sec[hidden]{display:none}
+#empty .eh{margin:4px 0 0;font-size:13px}
+.add[hidden]{display:none}
 #stage .big{min-height:56px;padding:0 26px;font-size:17px;border-radius:14px;background:var(--acc);color:#fff}
 #empty a{color:inherit}
 .next{display:none;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
@@ -163,11 +172,11 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 <section class="box cardbox" aria-label="Card">
   <div class="top">
     <div class="sides" role="group" aria-label="Side">
-      <div class="st2"><button id="tf" class="tile" aria-pressed="true"><canvas id="tcf"></canvas><span class="tl"></span></button><button class="rp" data-rp="f" aria-label="Replace front photo" hidden>Replace</button></div>
-      <div class="st2"><button id="tb" class="tile" aria-pressed="false"><canvas id="tcb"></canvas><span class="tl"></span></button><button class="rp" data-rp="b" aria-label="Replace back photo" hidden>Replace</button></div>
+      <div class="st2" id="sf"><button id="tf" class="tile" aria-pressed="true"><span class="th"><canvas id="tcf"></canvas></span><span class="tl"></span></button><button class="rp" data-rp="f" aria-label="Replace front photo" title="Replace photo" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button></div>
+      <div class="st2" id="sb"><button id="tb" class="tile" aria-pressed="false"><span class="th"><canvas id="tcb"></canvas></span><span class="tl"></span></button><button class="rp" data-rp="b" aria-label="Replace back photo" title="Replace photo" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button></div>
     </div>
   </div>
-  <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div><button class="up big" id="eup">Upload front photo</button><p class="mut" style="margin:10px 0 0;font-size:14px">or paste / drop it here · <a href="#" id="samp">try a sample card</a></p></div></div></div>
+  <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="eup">Scan card</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Photo library, camera or files · <a href="#" id="samp">try a sample card</a></p></div></div></div>
   <div class="dock" id="dock" role="toolbar" aria-label="Card controls">
     <div class="dk" id="dkTools">
       <button id="mc" class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Corners</span></button>
@@ -541,7 +550,7 @@ function newCard(){for(const sd of['f','b']){const o=S[sd];o.tok=(o.tok||0)+1;fo
 // ---------- inputs ----------
 let upTo='f';const want=()=>!S.f.src?'f':!S.b.src?'b':cur;
 function pick(side){upTo=side;$('#file').click()}
-$('#fileb').onclick=()=>pick(want());$('#camb').onclick=()=>{if(S.f.src||S.b.src)newCard();const side=want();if(canLive())startScan(side);else{upTo=side;$('#cam').click()}};$('#cam').onchange=e=>{loadBlob(e.target.files[0],upTo);e.target.value=''};$('#eup').onclick=()=>pick(cur);
+$('#fileb').onclick=()=>pick(want());$('#camb').onclick=()=>{if(S.f.src||S.b.src)newCard();pick('f')};$('#elnk').onclick=()=>drawer(true);$('#cam').onchange=e=>{loadBlob(e.target.files[0],upTo);e.target.value=''};$('#eup').onclick=()=>pick(S.f.src||S.b.src?cur:'f');
 $('#file').onchange=e=>{const fs=[...e.target.files].filter(f=>/^image\//.test(f.type));e.target.value='';if(fs.length>1)loadPicked(fs);else if(fs[0])loadBlob(fs[0],upTo)};
 $('#samp').onclick=e=>{e.preventDefault();sample()};
 addEventListener('dragover',e=>{e.preventDefault();$('#stage').classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#stage').classList.remove('over')});
@@ -631,10 +640,9 @@ function results(){
   $('#basis').textContent=hf&&hb?'':hf?'front only':hb?'back only':'';
   $('#fupf').hidden=hf;$('#fupb').hidden=hb;
   $('#fileb').textContent=!hf?'Upload front':!hb?'Upload back':`Replace ${cur==='f'?'front':'back'}`;
-  $('#eup').textContent=`Upload ${cur==='f'?'front':'back'} photo`;
-  for(const sd of['f','b']){const t=$(sd==='f'?'#tf':'#tb'),has=!!S[sd].src;t.classList.toggle('empty',!has);t.querySelector('.tl').innerHTML=(has?(sd==='f'?'Front':'Back')+'<span class="ok">✓</span>':`Add ${sd==='f'?'front':'back'}`);$(`.rp[data-rp="${sd}"]`).hidden=!(has&&cur===sd);tileThumb(sd)}
+  for(const sd of['f','b']){const t=$(sd==='f'?'#tf':'#tb'),has=!!S[sd].src;t.classList.toggle('empty',!has);const w=t.parentNode;w.classList.toggle('on',cur===sd);w.classList.toggle('has',has);t.querySelector('.tl').innerHTML=(has?(sd==='f'?'Front':'Back')+'<span class="ok">✓</span>':`Add ${sd==='f'?'front':'back'}`);$(`.rp[data-rp="${sd}"]`).hidden=!(has&&cur===sd);tileThumb(sd)}
   $('#key').style.display=hc?'':'none';const any=hf||hb;for(const q of['.box.report','.box.grades'])$(q).hidden=!any;document.body.classList.toggle('nocard',!any);$('.cardbox .top').style.display=any?'':'none';
-  $('#fileb').hidden=hf||hb;$('#camb').textContent=hf||hb?'Scan another card':'Scan card';
+  $('.add').hidden=!(hf||hb);$('#fileb').hidden=true;$('#camb').textContent='Scan another card';$('#elnk').hidden=hf||hb;$('#eup').textContent=!(hf||hb)?'Scan card':`Scan the ${cur==='f'?'front':'back'}`;
   if(!hf&&!hb)$('#gl').innerHTML='<p class="mut" style="margin:4px 0 14px">Upload the front of your card to see the scores.</p>';
 }
 // ---------- report ----------
