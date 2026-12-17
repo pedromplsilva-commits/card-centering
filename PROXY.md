@@ -22,7 +22,7 @@ Note: on the free tier, Google may use what you send to improve its products. He
 
 ## 3. Connect the page
 
-Open the checker, go to **Settings** at the bottom of the page, paste the worker address into **Your proxy**, and reload. Upload a card's front: it should now say "Identifying card…" and then show the name, set and number.
+The proxy address is fixed in the code: `const PROXY = '...'` near the top of the script in `index.html`. If you ever rename the worker, change that line and push.
 
 ## Optional settings
 
@@ -34,4 +34,4 @@ Open the checker, go to **Settings** at the bottom of the page, paste the worker
 ## Troubleshooting
 
 - **"Couldn't read the card"**: open `https://<your-worker>/lookup?name=Pikachu` in a browser. If it says `origin not allowed`, the worker is running. Then check that `GEMINI_API_KEY` is set. If you just did several cards in a row, wait a minute; the free tier allows only a few requests per minute.
-- **Nothing happens**: check the proxy address in Settings has no typos and starts with `https://`.
+- **Nothing happens**: check the `PROXY` line in `index.html` matches the worker's address.

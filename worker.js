@@ -5,7 +5,7 @@
 //   GEMINI_API_KEY     (secret)   FREE: key from aistudio.google.com, no card needed
 //   ANTHROPIC_API_KEY  (secret)   paid: key from console.anthropic.com
 //   MODEL              (optional) Gemini: comma-separated list tried in order when one is busy
-//                      (default gemini-3.8-flash,gemini-3.6-flash); Claude: default claude-sonnet-5-5
+//                      (default gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite); Claude: default claude-sonnet-5-5
 //   ALLOWED_ORIGIN     (optional) defaults to https://pedromplsilva-commits.github.io
 //   POKEMONTCG_KEY     (secret, optional)  free key from dev.pokemontcg.io, for a higher daily limit
 //
@@ -17,7 +17,7 @@
 
 const DEFAULT_ORIGIN = 'https://pedromplsilva-commits.github.io';
 const DEFAULT_CLAUDE = 'claude-sonnet-5-5';
-const DEFAULT_GEMINI = 'gemini-3.8-flash,gemini-3.6-flash';
+const DEFAULT_GEMINI = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
 const MAX_BODY = 8 * 1024 * 1024;
 
 export default {
@@ -45,6 +45,7 @@ export default {
       if (url.pathname === '/img') return await image(url.searchParams.get('u'), cors);
       return json({ error: 'not found' }, 404);
     } catch (e) {
+      console.error(url.pathname, (e && e.message) || e);
       return json({ error: String((e && e.message) || e) }, 502);
     }
   },
@@ -67,34 +68,49 @@ async function askGemini(prompt, images, env) {
   const models = (env.MODEL || DEFAULT_GEMINI).split(',').map((m) => m.trim()).filter(Boolean);
   const parts = images.map((data) => ({ inline_data: { mime_type: 'image/jpeg', data } }));
   parts.push({ text: prompt });
-  const body = JSON.stringify({
-    contents: [{ role: 'user', parts }],
-    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4096 },
-  });
+  // No maxOutputTokens: Gemini 3 "thinks" first, and those thinking tokens count as output.
+  // A low cap cut the reply off before any JSON was written. Low thinking keeps it fast.
+  const makeBody = (thinking) =>
+    JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        ...(thinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+      },
+    });
   let lastError = 'Gemini did not answer';
   // Free models are sometimes overloaded: try each model, and each one twice, before giving up.
   for (const model of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    let thinking = true;
+    for (let attempt = 0; attempt < 3; attempt++) {
       let r;
       try {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
           headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
-          body,
-          signal: AbortSignal.timeout(30000),
+          body: makeBody(thinking),
+          signal: AbortSignal.timeout(40000),
         });
       } catch (e) {
         lastError = model + ' timed out';
+        console.error(lastError);
         continue;
       }
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         const c = j.candidates && j.candidates[0];
-        return ((c && c.content && c.content.parts) || []).map((p) => p.text || '').join('');
+        const text = ((c && c.content && c.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+        if (text.includes('{')) return text;
+        lastError = model + ' gave no answer (' + ((c && c.finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || 'empty') + ')';
+        console.error(lastError);
+        continue;
       }
       lastError = (j.error && j.error.message) || 'Gemini API error ' + r.status;
+      console.error(model, r.status, lastError);
+      if (r.status === 400 && thinking && /thinking/i.test(lastError)) { thinking = false; attempt--; continue; }
       if (r.status === 404) break; // model name not available: go to the next model
       if (r.status !== 429 && r.status !== 500 && r.status !== 503) throw new Error(lastError);
+      if (attempt >= 1) break; // still busy after a retry: try the next model
       await new Promise((res) => setTimeout(res, 1500));
     }
   }
@@ -159,6 +175,9 @@ function checkUrl(u) {
 
 async function listing(u) {
   const url = checkUrl(u);
+  // A direct photo link (images1.vinted.net/... or i.ebayimg.com/...) needs no listing page.
+  if (/(^|\.)(vinted\.net|ebayimg\.com)$/.test(url.hostname))
+    return { images: [url.href.replace(/\/s-l\d+(\.\w+)/, '/s-l1600$1')], title: 'photo link' };
   const r = await fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
@@ -166,7 +185,7 @@ async function listing(u) {
       'Accept-Language': 'en-GB,en;q=0.9,pt;q=0.8',
     },
   });
-  if (r.status === 403 || r.status === 429) throw new Error(url.hostname + ' blocked the request (' + r.status + '). Save the photo and upload it instead.');
+  if (r.status === 403 || r.status === 429) throw new Error(url.hostname + ' doesn\'t allow its pages to be fetched by the proxy');
   if (!r.ok) throw new Error('listing returned ' + r.status);
   const html = (await r.text()).slice(0, 3_000_000).replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
   const found = new Set();

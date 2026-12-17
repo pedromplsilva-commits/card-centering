@@ -249,7 +249,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
     <div class="idc" id="idc">
       <div class="idh"><span class="eyebrow">Card details</span><span class="idst" id="idst"></span></div>
       <div class="idb"><canvas id="idimg" aria-hidden="true"></canvas><div class="idv"><h3 id="idname">Scan or upload the front</h3><dl id="iddl"></dl><p id="idmsg" class="mut"></p>
-      <a href="#" id="idfix" class="fix">Not correct? Fix it</a></div></div>
+      <a href="#" id="idretry" class="fix" hidden>Try again</a> <a href="#" id="idfix" class="fix">Not correct? Fix it</a></div></div>
       <form id="idform" class="idform" hidden>
         <label class="w2">Card name<input name="name" required placeholder="e.g. Charizard" autocomplete="off"></label>
         <label>Set<input name="set" placeholder="e.g. Base Set" autocomplete="off"></label>
@@ -273,14 +273,12 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
         <div class="flt" id="flt" role="group" aria-label="Show"></div>
     <div id="mlist"></div>
   </div>
-  <details class="box more"><summary>Settings and link import</summary>
+  <details class="box more"><summary>Settings</summary>
     <div class="opts">
       <label>Card size<select id="osz"><option value="std">Standard 63 × 88</option><option value="small">Small 59 × 86</option></select></label>
       <label>Card type<select id="oct"><option value="tcg">TCG</option><option value="sports">Sports</option></select></label>
       <label>Measure<select id="omt"><option value="avg">Along whole side</option><option value="worst">Strict: worst point</option></select></label>
-      <label style="flex:1 1 260px">Your proxy<input id="px" placeholder="https://your-proxy.workers.dev"></label>
     </div>
-    <p class="note">Card identification, the AI border check and link import need a small proxy you host yourself (worker.js in the GitHub repo; see PROXY.md). Without it, centering still works, and you can enter card details yourself.</p>
   </details>
   <details class="box more"><summary>Grading standards</summary>
     <p class="note">The wider border's share of two opposite borders. Front and back are judged separately; the worse direction counts.</p>
@@ -344,7 +342,10 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 const CC=window.CenteringCore,$=s=>document.querySelector(s),SIDES=CC.SIDES,NM={L:'Left',R:'Right',T:'Top',B:'Bottom'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('cc.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cc.'+k,JSON.stringify(v))}catch(e){}}};
-const cfg={size:store.get('size','std'),method:store.get('m2','avg'),ctype:store.get('ctype','tcg'),proxy:store.get('proxy','')};
+// The proxy is fixed here in code (not editable in the page). See worker.js / PROXY.md.
+const PROXY='https://card-proxy.pedromplsilva.workers.dev';
+const cfg={size:store.get('size','std'),method:store.get('m2','avg'),ctype:store.get('ctype','tcg'),proxy:PROXY};
+try{localStorage.removeItem('cc.proxy')}catch(e){}
 const S={f:{},b:{}};let cur='f',sel=null,zoom=null,corners=false,drag=null;
 const cv=$('#cv'),cx=cv.getContext('2d'),vert=s=>s==='L'||s==='R';
 let view={ox:0,oy:0,w:1,h:1},target=null,anim=0;
@@ -513,13 +514,13 @@ $('#samp').onclick=e=>{e.preventDefault();sample()};
 addEventListener('dragover',e=>{e.preventDefault();$('#stage').classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#stage').classList.remove('over')});
 addEventListener('drop',e=>{e.preventDefault();$('#stage').classList.remove('over');const f=[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(f)loadBlob(f,S[cur].src?want():cur);else say('Drop an image file. Pictures dragged straight from another site need saving first.',1)});
 addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));if(it){e.preventDefault();loadBlob(it.getAsFile(),S[cur].src?want():cur)}});
-$('#px').value=cfg.proxy;$('#px').onchange=e=>{cfg.proxy=e.target.value.trim().replace(/\/+$/,'');store.set('proxy',cfg.proxy)};
+
 function drawer(on){$('#drw').hidden=!on;document.body.style.overflow=on?'hidden':'';$('#dmsg').textContent='';if(on)setTimeout(()=>$('#lu').focus(),60);else $('#lnkb').focus()}
 $('#lnkb').onclick=()=>drawer(true);$('#dx').onclick=()=>drawer(false);$('#dbd').onclick=()=>drawer(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drw').hidden)drawer(false)});
 $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();const dm=t=>{$('#dmsg').textContent=t};if(!url)return dm('Paste a link first.');
-  if(!/^https?:\/\/([a-z0-9-]+\.)*(ebay\.[a-z.]+|vinted\.[a-z.]+|ebay\.to)\//i.test(url))return dm('That doesn\'t look like an eBay or Vinted listing link.');
-  if(!cfg.proxy)return dm('Link import needs your own proxy (Settings at the bottom of the page). For now, save the listing photo and upload it.');
+  if(!/^https?:\/\/([a-z0-9-]+\.)*(ebay\.[a-z.]+|vinted\.[a-z.]+|ebay\.to|ebayimg\.com|vinted\.net)\//i.test(url))return dm('That doesn\'t look like an eBay or Vinted listing link, or a photo link from one.');
+  
   drawer(false);
   say('Fetching listing…');$('#thumbs').innerHTML='';
   try{const r=await fetch(cfg.proxy+'/listing?url='+encodeURIComponent(url)),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));if(!j.images||!j.images.length)throw new Error('no photos found');
@@ -527,7 +528,7 @@ $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();c
     const blobs=await Promise.all(j.images.slice(0,16).map(u=>fetch(cfg.proxy+'/img?u='+encodeURIComponent(u)).then(r=>r.ok?r.blob():null).catch(()=>null)));
     blobs.forEach((b,i)=>{if(!b)return;const f=document.createElement('figure'),im=document.createElement('img');im.src=URL.createObjectURL(b);im.alt='Photo '+(i+1);const bf=document.createElement('button'),bb=document.createElement('button');bf.textContent='Front';bb.textContent='Back';bf.onclick=()=>loadBlob(b,'f');bb.onclick=()=>loadBlob(b,'b');f.append(im,bf,' ',bb);$('#thumbs').append(f)});
     const ok=blobs.filter(Boolean);if(ok[0])loadBlob(ok[0],'f');if(ok[1])loadBlob(ok[1],'b');
-  }catch(err){say(`Couldn't import: ${err.message}. Inside Claude the page can't reach other sites; use your hosted copy or upload the photo.`,1)}};
+  }catch(err){say(`Couldn't import: ${String(err.message).replace(/[.\s]+$/,'')}. Instead, open the listing, long-press a photo, choose "Copy image address" (or "Copy link") and import that link, or save the photo and upload it.`,1)}};
 $('#osz').value=cfg.size;$('#oct').value=cfg.ctype;$('#omt').value=cfg.method;
 $('#osz').onchange=e=>{cfg.size=e.target.value;store.set('size',cfg.size);for(const s of'fb')if(S[s].D)analyse(s);reset()};
 $('#oct').onchange=e=>{cfg.ctype=e.target.value;store.set('ctype',cfg.ctype);results();std()};
@@ -698,7 +699,7 @@ let idJob=0,idWait=false,idErr='';
 const FIELDS=[['set','Set'],['number','Number'],['stamp','Stamp'],['rarity','Rarity'],['variant','Variant'],['year','Year'],['language','Language']];
 function idThumb(){const c=$('#idimg'),r=S.f.r,dpr=devicePixelRatio||1;c.width=72*dpr;c.height=Math.round(72*88/63*dpr);const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);if(r)x.drawImage(S.f.rc,r.pad,r.pad,r.W,r.H,0,0,c.width,c.height)}
 function idUI(){
-  const I=S.ident,n=$('#idname'),dl=$('#iddl'),st=$('#idst'),msg=$('#idmsg'),fix=$('#idfix');idThumb();n.classList.toggle('load',idWait);
+  const I=S.ident,n=$('#idname'),dl=$('#iddl'),st=$('#idst'),msg=$('#idmsg'),fix=$('#idfix');$('#idretry').hidden=!(idErr&&S.f.r&&!idWait&&!I);idThumb();n.classList.toggle('load',idWait);
   fix.hidden=!S.f.r||idWait;dl.innerHTML='';msg.textContent='';st.textContent='';st.className='idst';
   if(!S.f.r){n.textContent='Scan or upload the front';msg.textContent='The card is identified automatically.';return}
   if(idWait){n.textContent='Identifying card…';msg.textContent='Reading the name, number and set symbol';return}
@@ -720,7 +721,7 @@ async function autoId(){
     const turn=res&&[90,180,270].includes(+res.rotate)?+res.rotate/90:0;const hold=res&&['slab','toploader','sleeve','bag'].includes(res.holder)?res.holder:null;
     if(hold&&S.f.r&&S.f.r.tight&&cur==='f'&&!corners){const g=S.f.r.guess;if(g){analyse('f',{corners:g});setCorners(true);say(`The card is in a ${hold==='slab'?'graded slab':hold}. Check the 4 corners sit on the card itself, not the ${hold==='slab'?'slab window':hold}. Drag any that are off.`)}}
     if(turn&&S.f.r){let r=S.f.r;for(let k=0;k<turn;k++)r=CC.rotate(S.f.D,r,{size:cfg.size});setResult('f',r);touched.f.clear();say('Turned the front upright.');if(cur==='f')render(true);setTimeout(()=>aiBorders('f'),0)}
-  }catch(e){if(job!==idJob)return;S.ident=null;idErr=e&&e.code==='not_granted'?'Claude access wasn\'t allowed, so the card can\'t be identified automatically.':e&&e.code==='rate_limited'?'Too many requests right now.':'Couldn\'t read the card.'}
+  }catch(e){if(job!==idJob)return;S.ident=null;idErr=e&&e.code==='not_granted'?'Claude access wasn\'t allowed, so the card can\'t be identified automatically.':e&&e.code==='rate_limited'?'Too many requests right now.':'Couldn\'t read the card'+(e&&e.message?': '+String(e.message).slice(0,160):'.')}
   idWait=false;fillName();idUI();lookupMatch();
 }
 async function lookupMatch(){const I=S.ident;if(!cfg.proxy||SAMPLE||!I||!I.name||I.pokemon===false)return;
@@ -754,7 +755,7 @@ function borderGrid(side){
 async function askVision(prompt,blobs){
   if(SAMPLE)return SAMPLE.json(prompt,{images:blobs});
   const b64=await Promise.all(blobs.map(b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)})));
-  const r=await fetch(cfg.proxy+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images:b64})}),j=await r.json();if(!r.ok||j.error)throw{message:j.error||('HTTP '+r.status)};return j}
+  let r;try{r=await fetch(cfg.proxy+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images:b64}),signal:AbortSignal.timeout(150000)})}catch(err){throw{message:err&&err.name==='TimeoutError'?'the AI took too long':'couldn\'t reach the proxy'}}const j=await r.json().catch(()=>({error:'bad reply from the proxy (HTTP '+r.status+')'}));if(!r.ok||j.error)throw{message:j.error||('HTTP '+r.status)};return j}
 async function aiBorders(side){
   const sd=S[side];if(!sd.r||!idAvail())return;const job=sd.r;touched[side]=new Set();AIB[side]={state:'busy'};results();
   try{const{blob,map}=await borderGrid(side),ans=await askVision(ASK_BORDERS,[blob]);if(S[side].r!==job)return;let moved=0;
@@ -766,6 +767,7 @@ async function aiBorders(side){
 const r2c=(r,s,c)=>r.cands[s].find(q=>Math.abs(q.pos-c.pos)<1e-6)||c;
 function fillName(){const I=S.ident;if(!I||!I.name)return;const sts=Array.isArray(I.stamps)&&I.stamps.length?I.stamps.join(', ')+' stamp':I.stamp?I.stamp+' stamp':null,nm=[I.name,I.match&&I.match.set||I.set,I.number,sts].filter(Boolean).join(' · ');nameNow=nm;
   if(savedId){const L=store.get('mine',[]),c=L.find(x=>x.id===savedId);if(c){c.card=I;c.name=nm;store.set('mine',L);mine()}}}
+$('#idretry').onclick=e=>{e.preventDefault();autoId()};
 $('#idfix').onclick=e=>{e.preventDefault();const f=$('#idform'),I=S.ident||{};for(const k of['name','set','number','variant','year'])f.elements[k].value=I[k]??'';f.elements.stamp.value=Array.isArray(I.stamps)?I.stamps.join(', '):I.stamp||'';f.hidden=false;f.elements.name.focus()};
 $('#idcancel').onclick=()=>{$('#idform').hidden=true};
 $('#idform').onsubmit=async e=>{e.preventDefault();const f=e.target,v=k=>f.elements[k].value.trim().slice(0,80)||null;
