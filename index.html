@@ -31,8 +31,10 @@ header h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.02em}
 header h1 span{color:var(--acc)}
 .add{display:flex;gap:8px;padding-bottom:14px}
 .add button{flex:1 1 auto;padding:0 10px;font-size:15px;white-space:nowrap}
-.drw{position:fixed;inset:0;z-index:40}.drw[hidden]{display:none}
-.bd{position:absolute;inset:0;background:rgba(0,0,0,.45);animation:fade .2s}
+.drw{position:fixed;left:0;right:0;top:0;height:var(--vvh,100%);transform:translateY(var(--vvt,0px));z-index:60;overscroll-behavior:contain;touch-action:none}.drw[hidden]{display:none}
+.drw .sheet{touch-action:manipulation;max-height:100%;overflow:auto}
+.bd{position:absolute;left:0;right:0;top:-50vh;bottom:-50vh;background:light-dark(rgba(24,24,27,.88),rgba(0,0,0,.9));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);animation:fade .2s}
+body.locked{position:fixed;left:0;right:0;overflow:hidden}
 .sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;background:var(--card);border-radius:22px 22px 0 0;padding:10px 18px max(18px,env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2);animation:up .24s cubic-bezier(.2,.8,.2,1)}
 .grab{display:block;width:40px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 12px}
 .sheet h3{font-size:20px;margin-bottom:4px}.sheet p{margin:0 0 12px;font-size:14px}
@@ -68,7 +70,7 @@ header h1 span{color:var(--acc)}
 <div id="toast" role="status" aria-live="polite" hidden></div>
   <div id="drw" class="drw" hidden><div class="bd" id="dbd"></div>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dtl"><span class="grab"></span><button type="button" id="dx" class="dx" aria-label="Close">×</button>
-      <h3 id="dtl">Import from a listing</h3><p class="mut">Paste an eBay or Vinted link. The first two photos are loaded as front and back.</p>
+      <h3 id="dtl">Import from a listing</h3><p class="mut">Paste an eBay or Vinted link. The clearest front and back photos are picked for you.</p>
       <form id="lf"><div class="fld"><input id="lu" type="url" inputmode="url" placeholder="https://www.ebay.com/itm/…" aria-label="Listing link" autocomplete="off"><button type="button" id="lclr" class="clr" aria-label="Clear link" hidden>×</button></div><button class="pri">Import</button></form>
       <p id="dmsg" class="dmsg"></p></div></div>
   <div id="thumbs"></div>
@@ -568,7 +570,11 @@ async function loadPicked(blobs,fromLink){
   if(fromLink)loading('Measuring the card…');if(pick.front)await loadBlob(pick.front.blob,'f');if(pick.back)await loadBlob(pick.back.blob,'b');if(pick.front&&cur!=='f')setSide('f');
   const skipped=pick.total-shown.length;
   toast(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`)}
-function drawer(on){$('#drw').hidden=!on;$('#lclr').hidden=!$('#lu').value;document.body.style.overflow=on?'hidden':'';$('#dmsg').textContent='';if(on)setTimeout(()=>$('#lu').focus(),60);else $('#lnkb').focus()}
+// bottom sheet: lock the page behind it and keep the sheet sitting right on top of the on-screen keyboard
+let lockY=0;function fitSheet(){const v=window.visualViewport,el=$('#drw');if(!v){el.style.removeProperty('--vvh');return}el.style.setProperty('--vvh',v.height+'px');el.style.setProperty('--vvt',v.offsetTop+'px')}
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>{if(!$('#drw').hidden)fitSheet()});visualViewport.addEventListener('scroll',()=>{if(!$('#drw').hidden)fitSheet()})}
+function lockPage(on){const b=document.body;if(on){if(b.classList.contains('locked'))return;lockY=scrollY;b.style.top=-lockY+'px';b.classList.add('locked')}else if(b.classList.contains('locked')){b.classList.remove('locked');b.style.top='';scrollTo(0,lockY)}}
+function drawer(on){$('#drw').hidden=!on;$('#lclr').hidden=!$('#lu').value;lockPage(on);if(on)fitSheet();$('#dmsg').textContent='';if(on)setTimeout(()=>$('#lu').focus({preventScroll:true}),60);else $('#lnkb').focus({preventScroll:true})}
 $('#lu').addEventListener('input',()=>{$('#lclr').hidden=!$('#lu').value;$('#dmsg').textContent=''});$('#lclr').onclick=()=>{$('#lu').value='';$('#lclr').hidden=true;$('#dmsg').textContent='';$('#lu').focus()};
 $('#lnkb').onclick=()=>drawer(true);$('#dx').onclick=()=>drawer(false);$('#dbd').onclick=()=>drawer(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drw').hidden)drawer(false)});
