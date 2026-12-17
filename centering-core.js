@@ -381,6 +381,42 @@
     if (f.slab) r.slab = f.slab;
     return detectLines(r);
   }
+  // Whitening: chipped ink along the cut edge shows as light, grey-white specks on a coloured border (most visible on blue backs).
+  // Looks in a thin band just inside each edge and around each rounded corner, against that border's own colour.
+  function whitening(r) {
+    const R = r.rect, d = R.data, TW = R.width, TH = R.height, p = r.ppm, L = r.lines;
+    const x0 = L.L.o, x1 = L.R.o, y0 = L.T.o, y1 = L.B.o, rad = 3 * p; // card edges as placed (auto or by the user); Pokémon corner radius ≈ 3 mm
+    const px = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= TW || y >= TH) return null; const i = (y * TW + x) * 4; return [d[i], d[i + 1], d[i + 2]] };
+    const lum = c => .299 * c[0] + .587 * c[1] + .114 * c[2], sat = c => Math.max(...c) - Math.min(...c);
+    const inside = (x, y) => { // inside the rounded-corner card outline
+      const cx = Math.min(Math.max(x, x0 + rad), x1 - rad), cy = Math.min(Math.max(y, y0 + rad), y1 - rad); return Math.hypot(x - cx, y - cy) <= rad };
+    const depth = (x, y) => { const cx = Math.min(Math.max(x, x0 + rad), x1 - rad), cy = Math.min(Math.max(y, y0 + rad), y1 - rad), dc = rad - Math.hypot(x - cx, y - cy); return Math.min(dc, x - x0, x1 - x, y - y0, y1 - y) };
+    // reference colour of each printed border: 1.0–1.8 mm in from the edge, middle 60% of the side
+    const ref = {}; const sideBand = (s, d0, d1, t0, t1, step) => { const out = []; for (let t = t0; t <= t1; t += step) for (let dd = d0; dd <= d1; dd += .2 * p) {
+      const x = s === 'L' ? x0 + dd : s === 'R' ? x1 - dd : x0 + (x1 - x0) * t, y = s === 'T' ? y0 + dd : s === 'B' ? y1 - dd : y0 + (y1 - y0) * t; const c = px(x, y); if (c) out.push(c) } return out };
+    for (const s of ['T', 'R', 'B', 'L']) { const S = sideBand(s, 1 * p, 1.8 * p, .2, .8, .01); const m = [0, 1, 2].map(k => { const v = S.map(c => c[k]).sort((a, b) => a - b); return v[v.length >> 1] || 0 }); ref[s] = m }
+    // what lies just outside the card on each side: if it is light (white mat, plastic glare, carpet), a slightly-off edge
+    // would read as whitening, so that side is left to the AI check
+    const bg = {}; for (const s of ['T', 'R', 'B', 'L']) { const S = sideBand(s, -1.6 * p, -.6 * p, .15, .85, .02).filter(c => c); const ls = S.map(lum).sort((a, b) => a - b); bg[s] = ls.length ? ls[Math.floor(ls.length * .75)] : 255 }
+    // photo check only on the dark-blue border of a card back: holo, silver and yellow fronts reflect light and fool a pixel test (the AI check covers those)
+    let isBack = false; try { isBack = backScore(r).back } catch (e) {}
+    const usable = s => { const c = ref[s]; return isBack && c[2] > c[0] + 25 && c[2] >= c[1] && lum(c) < 140 && bg[s] < 120 }; // white/silver border, or light surroundings: can't tell
+    const isWhite = (c, s) => { const l = lum(c), rl = lum(ref[s]); return l > Math.max(150, rl + 55) && sat(c) < Math.max(45, sat(ref[s]) * .45) };
+    const res = { edges: {}, corners: {}, usable: {} };
+    for (const s of ['T', 'R', 'B', 'L']) { res.usable[s] = usable(s); if (!res.usable[s]) continue; let n = 0, w = 0;
+      for (let t = .1; t <= .9; t += 1 / (8 * 88)) for (let dd = .2 * p; dd <= .75 * p; dd += .14 * p) {
+        const x = s === 'L' ? x0 + dd : s === 'R' ? x1 - dd : x0 + (x1 - x0) * t, y = s === 'T' ? y0 + dd : s === 'B' ? y1 - dd : y0 + (y1 - y0) * t; const c = px(x, y); if (!c) continue; n++; if (isWhite(c, s)) w++ }
+      res.edges[s] = n ? w / n : 0 }
+    const CS = { TL: ['T', 'L', x0, y0, 1, 1], TR: ['T', 'R', x1, y0, -1, 1], BR: ['B', 'R', x1, y1, -1, -1], BL: ['B', 'L', x0, y1, 1, -1] };
+    for (const k in CS) { const [a, b, cx, cy, sx, sy] = CS[k]; const s = res.usable[a] ? a : res.usable[b] ? b : null; if (!s) continue; let n = 0, w = 0;
+      for (let u = 0; u <= 4.5 * p; u += .12 * p) for (let v = 0; v <= 4.5 * p; v += .12 * p) { const x = cx + sx * u, y = cy + sy * v; if (!inside(x, y)) continue; const dp = depth(x, y); if (dp < .15 * p || dp > .8 * p) continue; const c = px(x, y); if (!c) continue; n++; if (isWhite(c, s)) w++ }
+      res.corners[k] = n ? w / n : 0 }
+    const lvl = f => f >= .12 ? 'heavy' : f >= .05 ? 'moderate' : f >= .02 ? 'light' : null;
+    res.found = []; const NM = { T: 'top edge', R: 'right edge', B: 'bottom edge', L: 'left edge', TL: 'top-left corner', TR: 'top-right corner', BR: 'bottom-right corner', BL: 'bottom-left corner' };
+    for (const [k, f] of [...Object.entries(res.corners), ...Object.entries(res.edges)]) { const l = lvl(f); if (l) res.found.push({ where: k, name: NM[k], level: l, frac: f }) }
+    res.found.sort((a, b) => b.frac - a.frac);
+    return res;
+  }
   // Pokémon card back: deep-blue border all round and a blue swirl body, with the red/white Poké Ball in the middle.
   function backScore(r) {
     const R = r.rect, d = R.data, TW = R.width, x0 = r.pad, y0 = r.pad, W = r.W, H = r.H;
@@ -466,6 +502,6 @@
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, backScore };
+  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, backScore, whitening };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);

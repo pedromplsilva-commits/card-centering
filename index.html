@@ -125,6 +125,10 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .rr .tr{position:relative;height:8px;margin-top:8px;border-radius:4px;background:rgba(255,255,255,.16)}
 .rr .zn{position:absolute;top:0;bottom:0;border-radius:4px;background:rgba(46,204,113,.38)}.rr .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.5)}
 .rr .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 3px rgba(0,0,0,.35)}.rr .dot.out{background:#ffb020}
+.whb{border-top:1px solid rgba(255,255,255,.14);padding:12px 14px 14px;font-size:13px;line-height:1.35}.whb[hidden]{display:none}
+.whb .wt{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800}.whb .wt i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffb020;color:#111;font-style:normal;font-size:14px;font-weight:900}
+.whb ul{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-wrap:wrap;gap:6px}.whb li{padding:4px 9px;border-radius:8px;background:rgba(255,255,255,.1);font-weight:700}.whb li b{font-weight:800;margin-left:4px}.whb li.heavy b{color:#ff7a59}.whb li.moderate b{color:#ffb020}.whb li.light b{color:#ffe08a}
+.whb p{margin:0;opacity:.75}
 .rr .ends{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;font-weight:700;opacity:.6}
 .ax{border-radius:14px;background:var(--soft);padding:8px 8px 10px;font-variant-numeric:tabular-nums}
 .ax .ah{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px;padding:0 4px 6px}
@@ -198,7 +202,6 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
     <div class="dk" id="dkTools" role="toolbar" aria-label="Card tools">
       <button id="mc" class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Corners</span></button>
       <button id="rot" class="ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Rotate</span></button>
-      <button id="whole" class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/></svg><span>Is a scan</span></button>
       <button id="redo" class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg><span>Re-detect</span></button>
     </div>
   </div>
@@ -218,6 +221,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
   <div class="score" id="score" hidden>
   <div class="psab" id="cand"><div class="pg"><small>PSA</small><b id="candg">–</b></div><div class="pt"><b id="candt"></b><span id="candp"></span><p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add to To Grade</button></p></div></div>
     <div class="chips" id="chips"></div>
+    <div class="whb" id="whb" hidden></div>
   </div>
 </section>
 
@@ -428,9 +432,9 @@ function analyseAsync(side,opts={}){const sd=S[side],tok=sd.tok=(sd.tok||0)+1;bu
 function analyse(side,opts={}){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;const sd=S[side];setResult(side,CC.analyze(sd.D,{size:cfg.size,live:sd.live,...opts}));if(sd.r.slab)say(`Graded slab found on the ${side==='f'?'front':'back'}: measuring the card inside the plastic.`)}
 function setSource(side,el,sample,o={}){const{c,D}=el&&el.D?el:toData(el);
   // a card back put on the front: recognise it (blue border, Poké Ball) and file it under Back instead
-  if(side==='f'&&!o.keep){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).back){const had=!!S.b.src;Object.assign(S.b,{src:c,D,sample:!!sample,live:!!o.live});touched.b.clear();AIB.b=null;setResult('b',r);setTimeout(()=>aiBorders('b'),0);
+  if(side==='f'&&!o.keep){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).back){const had=!!S.b.src;Object.assign(S.b,{src:c,D,sample:!!sample,live:!!o.live});touched.b.clear();AIB.b=null;setResult('b',r);S.b.whAI=null;setTimeout(()=>aiBorders('b'),0);setTimeout(()=>aiWhitening('b'),400);
     toast(`This photo matches the back of a Pokémon card, so it was moved to the Back section${had?' (replacing the previous back)':''}.`);return'b'}}
-  if(side==='f'){S.ident=null;savedId=null;$('#idform')&&($('#idform').hidden=true)}Object.assign(S[side],{src:c,D,sample:!!sample,live:!!o.live});if(o.pre){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;setResult(side,o.pre)}else analyse(side);setTimeout(()=>aiBorders(side),0);if(side==='f'){if(idAvail())idWait=true;setTimeout(()=>autoId(),0)}return side}
+  if(side==='f'){S.ident=null;savedId=null;$('#idform')&&($('#idform').hidden=true)}Object.assign(S[side],{src:c,D,sample:!!sample,live:!!o.live});if(o.pre){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;setResult(side,o.pre)}else analyse(side);S[side].whAI=null;setTimeout(()=>aiBorders(side),0);setTimeout(()=>aiWhitening(side),400);if(side==='f'){if(idAvail())idWait=true;setTimeout(()=>autoId(),0)}return side}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;requestAnimationFrame(()=>el.classList.add('on'));clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('on');setTimeout(()=>el.hidden=true,300)},6000)}
 async function loadSource(side,el,o={}){const{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Measuring the card…');else $('#ldt').textContent='Measuring the card…';let r=null;try{r=await runAnalyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(own)loading(false);
   return setSource(side,{c,D},false,{...o,pre:r})}
@@ -547,7 +551,9 @@ function step(p,ts){const sd=S[cur];if(!sd.r)return;const ddx=p.x-drag.pc.x,ddy=
 let fr=0,dirty=false,lastRes=0;
 function frame(){if(fr)return;fr=requestAnimationFrame(()=>{fr=0;try{draw();if(dirty&&performance.now()-lastRes>150){dirty=false;lastRes=performance.now();results()}}catch(err){console.error(err)}})}
 function endDrag(e){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;document.body.classList.remove('dragging');try{cv.releasePointerCapture&&cv.hasPointerCapture&&cv.hasPointerCapture(d.id)&&cv.releasePointerCapture(d.id)}catch(_){}
-  try{if(corners){const moved=d.C.some((q,i)=>Math.hypot(q.x-d.C0[i].x,q.y-d.C0[i].y)>.3);if(moved){const sd=S[cur];sd.pendC=d.C;analyseAsync(cur,d.i!=null?{corners:d.C,snap:true,only:d.i,snapMm:.6}:{corners:d.C}).then(r=>{if(r){render();setTimeout(()=>aiBorders(cur),0)}})}}}catch(err){console.error(err)}
+  try{if(corners){const moved=d.C.some((q,i)=>Math.hypot(q.x-d.C0[i].x,q.y-d.C0[i].y)>.3);if(moved){const sd=S[cur],side=cur,keep={};for(const s2 of touched[side])keep[s2]={...sd.r.lines[s2]};sd.pendC=d.C;
+    // corners stay exactly where they were dropped (no snapping); border lines are re-detected for the new outline, except lines the user set by hand
+    analyseAsync(side,{corners:d.C}).then(r=>{if(!r)return;for(const s2 in keep){CC.setLine(r,s2,'o',keep[s2].o);CC.setLine(r,s2,'i',keep[s2].i)}render()})}}}catch(err){console.error(err)}
   dirty=false;render()}
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);cv.addEventListener('lostpointercapture',endDrag);
 addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)endDrag(e)},true);addEventListener('blur',()=>{if(drag)endDrag({pointerId:drag.id})});
@@ -564,7 +570,6 @@ $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b||!S[cur].r)retur
 function setCorners(on){corners=on;zoom=null;sel=null;const sd=S[cur];if(sd.r){const W=sd.src.width,H=sd.src.height,m=.08;goView(on?{ox:-W*m,oy:-H*m,w:W*(1+2*m),h:H*(1+2*m)}:fullView(sd.r),true)}render()}
 $('#mc').onclick=()=>{if(S[cur].r)setCorners(true)};$('#cdone').onclick=()=>setCorners(false);$('#ndone').onclick=()=>{sel=null;fineLoupe(false);render()};
 $('#rot').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.rotate(sd.D,sd.r,{size:cfg.size}));reset();aiBorders(cur);if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
-$('#whole').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.wholeImage(sd.D,{size:cfg.size}));reset();aiBorders(cur);if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
 $('#redo').onclick=()=>{if(!S[cur].D)return;analyse(cur);reset();aiBorders(cur)};
 function reset(){zoom=null;sel=null;if(corners)setCorners(false);render(true)}
 function tileTap(s){if(!S[s].src)return pick(s);if(cur!==s)setSide(s)}
@@ -716,7 +721,28 @@ function addCurrent(status){const L=store.get('mine',[]),it=snapItem(status);if(
   store.set('mine',L.slice(0,80));if(status==='toGrade'){flt='toGrade';store.set('flt',flt)}mine();say(status==='toGrade'?'Added to your To Grade list.':'Saved.')}
 let syncT=0;function syncSaved(){clearTimeout(syncT);syncT=setTimeout(()=>{const L=store.get('mine',[]),i=L.findIndex(c=>c.id===savedId);if(i<0)return;const it=snapItem(L[i].status||'saved');if(!it)return;
   L[i]={...it,id:savedId,status:L[i].status,actual:L[i].actual,sentDate:L[i].sentDate,name:L[i].name||it.name,card:S.ident||L[i].card,date:L[i].date};store.set('mine',L);mine()},500)}
-function candUI(){const c=candidate(),el=$('#cand');$('#score').hidden=!c;if(!c)return;
+const WH_NM={T:'top edge',R:'right edge',B:'bottom edge',L:'left edge',TL:'top-left corner',TR:'top-right corner',BR:'bottom-right corner',BL:'bottom-left corner'},WH_RANK={light:1,moderate:2,heavy:3};
+function whPhoto(side){const sd=S[side];if(!sd.r)return null;const key=sd.r.lines&&JSON.stringify(sd.r.lines);if(sd.whP&&sd.whP.r===sd.r&&sd.whP.key===key)return sd.whP.v;let v=null;try{v=CC.whitening(sd.r)}catch(e){}sd.whP={r:sd.r,key,v};return v}
+function whFound(side){const sd=S[side];if(!sd.r)return null;const ai=sd.whAI;
+  if(ai&&ai.state==='done'){const out=[];for(const g of['corners','edges'])for(const k in(ai.v[g]||{})){const l=String(ai.v[g][k]||'').toLowerCase();if(WH_RANK[l])out.push({where:k,name:WH_NM[k]||k,level:l})}return{by:'ai',list:out.sort((a,b)=>WH_RANK[b.level]-WH_RANK[a.level])}}
+  const p=whPhoto(side);return p?{by:'photo',list:p.found}:null}
+function whUI(){const el=$('#whb'),parts=[];let by=new Set(),pending=false;
+  for(const side of['f','b']){const f=whFound(side);if(S[side].whAI&&S[side].whAI.state==='busy')pending=true;if(!f||!f.list.length)continue;by.add(f.by);for(const x of f.list)parts.push(`<li class="${x.level}">${side==='f'?'Front':'Back'} · ${x.name}<b>${x.level}</b></li>`)}
+  if(!parts.length){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`<div class="wt"><i>!</i>Whitening spotted</div><ul>${parts.slice(0,8).join('')}</ul><p>${by.has('ai')&&!by.has('photo')?'Checked by AI on the photos.':by.has('ai')?'Checked by AI and on the photo.':pending?'Seen on the photo; the AI is double-checking.':'Seen on the photo.'} Worn corners and edges lower the overall grade, even with perfect centering.</p>`}
+function cornerZooms(side){const sd=S[side],r=sd.r,src=sd.rc,mm=r.ppm,L=r.lines,Z=280,span=9*mm,c=document.createElement('canvas');c.width=Z*2;c.height=Z*2;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+  [[L.L.o,L.T.o,1,1],[L.R.o,L.T.o,-1,1],[L.L.o,L.B.o,1,-1],[L.R.o,L.B.o,-1,-1]].forEach(([cx0,cy0,sx,sy],i)=>{const ox=(i%2)*Z,oy=Math.floor(i/2)*Z,x0=sx>0?cx0-1.5*mm:cx0-span+1.5*mm,y0=sy>0?cy0-1.5*mm:cy0-span+1.5*mm;x.drawImage(src,x0,y0,span,span,ox,oy,Z,Z)});
+  x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(Z,0);x.lineTo(Z,2*Z);x.moveTo(0,Z);x.lineTo(2*Z,Z);x.stroke();return new Promise(res=>c.toBlob(res,'image/jpeg',.9))}
+function cardImage(side){const sd=S[side],r=sd.r,m=2*r.ppm,w=r.W+2*m,h=r.H+2*m,k=Math.min(1,1100/h),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(sd.rc,r.pad-m,r.pad-m,w,h,0,0,c.width,c.height);return new Promise(res=>c.toBlob(res,'image/jpeg',.88))}
+const ASK_WHITE=`Image 1 is a straightened photo of one side of a trading card. Image 2 enlarges its four corners: top-left, top-right (upper row), bottom-left, bottom-right (lower row).
+Look for WHITENING: white or pale chipping where the printed border ink is worn off along the cut edges or at the corners.
+Ignore: glare and reflections, sleeve / toploader / slab plastic, dust on the plastic, holo or foil sparkle, the background outside the card, and borders that are printed white or silver by design.
+Rate each corner and each edge as "none", "light", "moderate" or "heavy". Only rate it above "none" when you can actually see missing ink.
+Reply with only JSON: {"corners":{"TL":"none","TR":"none","BL":"none","BR":"none"},"edges":{"T":"none","R":"none","B":"none","L":"none"}}`;
+async function aiWhitening(side){const sd=S[side];if(!sd.r||!idAvail())return;const src=sd.src;sd.whAI={state:'busy'};whUI();
+  try{const imgs=await Promise.all([cardImage(side),cornerZooms(side)]);const v=await Promise.race([askVision(ASK_WHITE,imgs),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),45000))]);if(S[side].src!==src)return;sd.whAI=v&&(v.corners||v.edges)?{state:'done',v}:{state:'fail'}}
+  catch(e){if(S[side].src===src)sd.whAI={state:'fail'}}whUI()}
+function candUI(){const c=candidate(),el=$('#cand');$('#score').hidden=!c;if(!c)return;whUI();
   const inList=savedId&&store.get('mine',[]).some(x=>x.id===savedId&&x.status==='toGrade');el.hidden=false;el.classList.toggle('t',!!c.psa.top);
   const pg=c.psa.best.split(' ')[0],only=!c.mb?'front':!c.mf?'back':'';$('#candg').textContent=pg;
   $('#candt').textContent=(c.psa.top?'PSA 10 potential':`PSA ${pg} on centering`)+(only?` (${only} only so far)`:'');
