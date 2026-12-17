@@ -387,7 +387,10 @@
     const r = Object.assign({ version: 2, size, corners, tight: f.tight, hint: f.hint || null, guess: f.guess || null, slab: null, src: { width: D.width, height: D.height } }, rectify(D, corners, size));
     if (f.tight) r.warn.unshift('Treated the whole photo as the card (looks like a cropped scan).');
     if (f.slab) r.slab = f.slab;
-    return detectLines(r);
+    detectLines(r);
+    // border guides from the card's own border colour where that reads clearly (the art often fools the edge-only guess)
+    try { const cb = colourBorders(r); for (const sd in cb) { const cur = r.lines[sd], c = cb[sd]; if (Math.abs(c.i - cur.i) > .35 * r.ppm || Math.abs(c.o - cur.o) > .6 * r.ppm) { setLine(r, sd, 'o', c.o); setLine(r, sd, 'i', c.i); r.byColour = (r.byColour || 0) + 1 } } } catch (e) {}
+    return r;
   }
   // Whitening: chipped ink along the cut edge shows as light, grey-white specks on a coloured border (most visible on blue backs).
   // Looks in a thin band just inside each edge and around each rounded corner, against that border's own colour.
@@ -512,6 +515,31 @@
   }
   const rotate = (D, r, opts = {}) => analyze(D, { ...opts, corners: [r.corners[3], r.corners[0], r.corners[1], r.corners[2]] });
   const wholeImage = (D, opts = {}) => { const W = D.width, H = D.height; return analyze(D, { ...opts, corners: orientPortrait([{ x: 0, y: 0 }, { x: W - 1, y: 0 }, { x: W - 1, y: H - 1 }, { x: 0, y: H - 1 }]) }) };
+  // Border guides from colour: keep the outline as it is and, on each side, find where the printed border colour (yellow, silver,
+  // blue — learned from this card) starts at the cut edge and where it ends against the art. Only the guides move.
+  function colourBorders(r) {
+    const R = r.rect, d = R.data, TW = R.width, TH = R.height, p = r.ppm, out = {};
+    const px = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= TW || y >= TH) return null; const i = (y * TW + x) * 4; return [d[i], d[i + 1], d[i + 2]] };
+    const cd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), med = A => [0, 1, 2].map(c => { const v = A.map(q => q[c]).sort((a, b) => a - b); return v[v.length >> 1] });
+    const X0 = r.pad, Y0 = r.pad, X1 = r.pad + r.W, Y1 = r.pad + r.H;
+    for (const s of ['L', 'R', 'T', 'B']) {
+      const vert = s === 'L' || s === 'R', inw = s === 'L' || s === 'T' ? 1 : -1, edge = s === 'L' ? X0 : s === 'R' ? X1 : s === 'T' ? Y0 : Y1, len = vert ? r.H : r.W, o0 = vert ? Y0 : X0;
+      const at = (t, dmm) => { const u = edge + inw * dmm * p, v = o0 + len * t; return vert ? px(u, v) : px(v, u) };
+      // the border colour of this side, and what lies outside it
+      const bs = [], os = []; for (let t = .12; t <= .88; t += .01) { for (const dd of [.7, 1, 1.3]) { const c = at(t, dd); if (c) bs.push(c) } for (const dd of [-2.5, -1.8]) { const c = at(t, dd); if (c) os.push(c) } }
+      if (bs.length < 20) continue; const bc = med(bs), oc = med(os), spread = med(bs.map(c => [cd(c, bc), 0, 0]))[0];
+      const tau = Math.max(26, Math.min(60, spread * 2.6)); if (cd(bc, oc) < tau * .8) { /* edge colour = background: can't place the outer guide by colour */ }
+      const os2 = [], is2 = [];
+      for (let t = .1; t <= .9; t += .012) { const m = []; for (let dd = -2.5; dd <= 7; dd += .1) { const c = at(t, dd); m.push(c ? (cd(c, bc) < tau ? 1 : 0) : 0) }
+        const run = (i, n, v) => { for (let k = 0; k < n; k++) if (m[i + k] !== v) return false; return true };
+        let oi = -1; for (let i = 0; i < 40; i++) if (run(i, 6, 1)) { oi = i; break } if (oi < 0) continue;
+        let ii = -1; for (let i = oi + 4; i < m.length - 5; i++) if (run(i, 5, 0)) { ii = i; break } if (ii < 0) continue;
+        os2.push(-2.5 + oi * .1); is2.push(-2.5 + ii * .1) }
+      if (os2.length < 20) continue; os2.sort((a, b) => a - b); is2.sort((a, b) => a - b);
+      const om = os2[os2.length >> 1], im = is2[is2.length >> 1]; if (im - om < .4 || im - om > 7) continue;
+      out[s] = { o: edge + inw * (cd(bc, oc) >= tau * .8 && Math.abs(om) >= .6 ? om : 0) * p, i: edge + inw * im * p } }
+    return out;
+  }
   function setLine(r, side, which, pos) { // which: 'o' | 'i'
     if (which === 'i') { const d = pos - r.lines[side].i; r.segs[side] = r.segs[side].map(v => v + d) }
     r.lines[side][which] = pos; return r;
@@ -580,6 +608,6 @@
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourMaps, rimScore, backScore, whitening };
+  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, colourMaps, rimScore, backScore, whitening };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);

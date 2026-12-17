@@ -164,6 +164,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .imgbox.isempty{background:transparent}
 .imgbox #stage{background:transparent;border-radius:12px;padding:0}
 .tbar{padding:0 0 6px}
+.tbar .ic:disabled{opacity:.35}.tbar .dk .ic span{font-size:12px;white-space:nowrap}.tbar .dk .ic{padding-left:2px;padding-right:2px;min-width:0}
 .tbar .dk{box-shadow:none;background:var(--card)}.tbar .dk .ic{min-height:48px}.tbar .dk .ic:hover,.tbar .dk .ic:active{background:var(--soft)}
 .dock{background:transparent;padding:6px 0 0}.dock.off{display:none!important}
 .dock .dk{box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -203,6 +204,8 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <button id="mc" class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Corners</span></button>
       <button id="rot" class="ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Rotate</span></button>
       <button id="redo" class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg><span>Re-detect</span></button>
+      <button id="hUndo" class="ic" disabled aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
+      <button id="hRedo" class="ic" disabled aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span>Redo</span></button>
     </div>
   </div>
   <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="eup">Scan card</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Photo library, camera or files · <a href="#" id="samp">try a sample card</a></p></div></div></div>
@@ -430,9 +433,9 @@ function busy(on){$('#stage').classList.toggle('busy',!!on)}
 function analyseAsync(side,opts={}){const sd=S[side],tok=sd.tok=(sd.tok||0)+1;busy(true);
   return runAnalyze(sd.D,{size:cfg.size,live:sd.live,...opts}).then(r=>{if(sd.tok!==tok)return null;sd.pendC=null;setResult(side,r);busy(false);return r},e=>{if(sd.tok===tok){sd.pendC=null;busy(false)}return null})}
 function analyse(side,opts={}){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;const sd=S[side];setResult(side,CC.analyze(sd.D,{size:cfg.size,live:sd.live,...opts}));}
-function setSource(side,el,sample,o={}){const{c,D}=el&&el.D?el:toData(el);
+function setSource(side,el,sample,o={}){try{forgetSide(side)}catch(e){}const{c,D}=el&&el.D?el:toData(el);
   // a card back put on the front: recognise it (blue border, Poké Ball) and file it under Back instead
-  if(side==='f'&&!o.keep){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).back){const had=!!S.b.src;Object.assign(S.b,{src:c,D,sample:!!sample,live:!!o.live});touched.b.clear();AIB.b=null;setResult('b',r);S.b.whAI=null;setTimeout(()=>aiBorders('b'),0);setTimeout(()=>aiWhitening('b'),400);
+  if(side==='f'&&!o.keep){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).back){const had=!!S.b.src;Object.assign(S.b,{src:c,D,sample:!!sample,live:!!o.live});touched.b.clear();AIB.b=null;forgetSide('b');setResult('b',r);S.b.whAI=null;setTimeout(()=>aiBorders('b'),0);setTimeout(()=>aiWhitening('b'),400);
     toast(`This photo matches the back of a Pokémon card, so it was moved to the Back section${had?' (replacing the previous back)':''}.`);return'b'}}
   if(side==='f'){S.ident=null;savedId=null;$('#idform')&&($('#idform').hidden=true)}Object.assign(S[side],{src:c,D,sample:!!sample,live:!!o.live});if(o.pre){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;setResult(side,o.pre)}else analyse(side);S[side].whAI=null;setTimeout(()=>aiBorders(side),0);setTimeout(()=>aiWhitening(side),400);if(side==='f'){if(idAvail())idWait=true;setTimeout(()=>autoId(),0)}return side}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;requestAnimationFrame(()=>el.classList.add('on'));clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('on');setTimeout(()=>el.hidden=true,300)},6000)}
@@ -548,10 +551,10 @@ cv.addEventListener('pointerdown',e=>{
   if(corners){const sd=S[cur],kb=view.w/L.cw,sc=q=>({x:(q.x+.5-view.ox)/kb,y:(q.y+.5-view.oy)/kb}),C0=(sd.pendC||sd.r.corners),P=C0.map(sc);let bi=-1,bd=44,si=-1;
     P.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;bi=i}});
     if(bi<0){let sd2=28;for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4],d=Math.hypot((a.x+b.x)/2-p.x,(a.y+b.y)/2-p.y);if(d<sd2){sd2=d;si=i}}if(si<0)return}
-    const C=C0.map(q=>({...q}));drag={id:e.pointerId,i:bi>=0?bi:null,side:bi>=0?null:si,p0:p,pc:p,lt:e.timeStamp,acc:{x:0,y:0},C,C0:C.map(q=>({...q})),kb,lp:bi>=0?{...C[bi]}:{x:(C[si].x+C[(si+1)%4].x)/2,y:(C[si].y+C[(si+1)%4].y)/2}}}
+    const C=C0.map(q=>({...q}));drag={before:hsnap(cur),id:e.pointerId,i:bi>=0?bi:null,side:bi>=0?null:si,p0:p,pc:p,lt:e.timeStamp,acc:{x:0,y:0},C,C0:C.map(q=>({...q})),kb,lp:bi>=0?{...C[bi]}:{x:(C[si].x+C[(si+1)%4].x)/2,y:(C[si].y+C[(si+1)%4].y)/2}}}
   else{const h=hit(p);if(!h){if(sel){sel=null;render()}return}sel=h;
     const kb=view.w/L.cw,v0=S[cur].r.lines[h.s][h.w],along=vert(h.s)?view.oy+p.y*kb:view.ox+p.x*kb;
-    drag={id:e.pointerId,s:h.s,w:h.w,p0:p,pc:p,lt:e.timeStamp,acc:{x:0,y:0},v0,kb,lp:vert(h.s)?{x:v0,y:along}:{x:along,y:v0}}}
+    drag={before:hsnap(cur),id:e.pointerId,s:h.s,w:h.w,p0:p,pc:p,lt:e.timeStamp,acc:{x:0,y:0},v0,kb,lp:vert(h.s)?{x:v0,y:along}:{x:along,y:v0}}}
   fineLoupe(false);try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();document.body.classList.add('dragging');frame();
 });
 cv.addEventListener('pointermove',e=>{
@@ -570,7 +573,7 @@ function frame(){if(fr)return;fr=requestAnimationFrame(()=>{fr=0;try{draw();if(d
 function endDrag(e){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;document.body.classList.remove('dragging');try{cv.releasePointerCapture&&cv.hasPointerCapture&&cv.hasPointerCapture(d.id)&&cv.releasePointerCapture(d.id)}catch(_){}
   try{if(corners){const moved=d.C.some((q,i)=>Math.hypot(q.x-d.C0[i].x,q.y-d.C0[i].y)>.3);if(moved){const sd=S[cur],side=cur,keep={};for(const s2 of touched[side])keep[s2]={...sd.r.lines[s2]};sd.pendC=d.C;
     // corners stay exactly where they were dropped (no snapping); border lines are re-detected for the new outline, except lines the user set by hand
-    analyseAsync(side,{corners:d.C}).then(r=>{if(!r)return;for(const s2 in keep){CC.setLine(r,s2,'o',keep[s2].o);CC.setLine(r,s2,'i',keep[s2].i)}render()})}}}catch(err){console.error(err)}
+    analyseAsync(side,{corners:d.C}).then(r=>{if(!r)return;for(const s2 in keep){CC.setLine(r,s2,'o',keep[s2].o);CC.setLine(r,s2,'i',keep[s2].i)}record(d.before);render()})}}else record(d.before)}catch(err){console.error(err)}
   dirty=false;render()}
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);cv.addEventListener('lostpointercapture',endDrag);
 addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)endDrag(e)},true);addEventListener('blur',()=>{if(drag)endDrag({pointerId:drag.id})});
@@ -579,21 +582,41 @@ let raf=0;function live(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;dra
 // ---------- controls ----------
 // after − / + the magnifier stays up for 20 s, then fades; dragging or another tap brings it back
 let fineUntil=0,fineT=0;function fineLoupe(on){clearTimeout(fineT);if(!on){fineUntil=0;return}fineUntil=performance.now()+20000;fineT=setTimeout(function fade(){if(performance.now()<fineUntil+50){requestAnimationFrame(()=>{draw();fade()})}},19300)}
-function nudge(d){const sd=S[cur];if(!sd.r||!sel)return;fineLoupe(true);touched[cur].add(sel.s);const s=sel.s,inw=s==='L'||s==='T'?1:-1;CC.setLine(sd.r,s,sel.w,sd.r.lines[s][sel.w]+d*inw*.25);render()}
+function nudge(d){const sd=S[cur];if(!sd.r||!sel)return;const before=hsnap(cur);fineLoupe(true);touched[cur].add(sel.s);const s=sel.s,inw=s==='L'||s==='T'?1:-1;CC.setLine(sd.r,s,sel.w,sd.r.lines[s][sel.w]+d*inw*.25);record(before,'nudge:'+s+sel.w);render()}
 $('#np').onclick=()=>nudge(1);$('#nm').onclick=()=>nudge(-1);
 cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key];if(!d||!sel)return;e.preventDefault();CC.setLine(S[cur].r,sel.s,sel.w,S[cur].r.lines[sel.s][sel.w]+d*(e.shiftKey?2:.25));render()});
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b||!S[cur].r)return;const s=b.dataset.s;if(corners)setCorners(false);
   if(zoom===s){zoom=null;sel=null;goView(fullView(S[cur].r))}else{zoom=s;sel={s,w:'i'};goView(zoomView(S[cur].r,s))}render()};
 function setCorners(on){corners=on;zoom=null;sel=null;const sd=S[cur];if(sd.r){const W=sd.src.width,H=sd.src.height,m=.08;goView(on?{ox:-W*m,oy:-H*m,w:W*(1+2*m),h:H*(1+2*m)}:fullView(sd.r),true)}render()}
 $('#mc').onclick=()=>{if(S[cur].r)setCorners(true)};$('#cdone').onclick=()=>setCorners(false);$('#ndone').onclick=()=>{sel=null;fineLoupe(false);render()};
-$('#rot').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.rotate(sd.D,sd.r,{size:cfg.size}));reset();aiBorders(cur);if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
-$('#redo').onclick=()=>{if(!S[cur].D)return;analyse(cur);reset();aiBorders(cur)};
+$('#rot').onclick=()=>{const sd=S[cur];if(!sd.r)return;const before=hsnap(cur);setResult(cur,CC.rotate(sd.D,sd.r,{size:cfg.size}));record(before);reset();if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
+$('#redo').onclick=()=>{const sd=S[cur];if(!sd.r||hbusy)return;const before=hsnap(cur),side=cur;reset();hbusy=true;histUI();
+  // keep the outline exactly as it is; only the guides move, to where this card's border colour starts and ends
+  analyseAsync(side,{corners:sd.r.corners.map(p=>({...p}))}).then(r=>{hbusy=false;if(r){touched[side]=new Set();record(before);say('Guides moved to the card\'s border.')}histUI();render()})};
 function reset(){zoom=null;sel=null;if(corners)setCorners(false);render(true)}
+// ---------- undo / redo: every hand edit (lines, corners, rotate, re-detect) is a step; undo back to the photo's first detection
+const HIST=[];let hix=-1,hbusy=false;
+function hsnap(side){const r=S[side].r;if(!r)return null;return{side,corners:r.corners.map(p=>({x:p.x,y:p.y})),lines:Object.fromEntries(SIDES.map(k=>[k,{o:r.lines[k].o,i:r.lines[k].i}])),touched:[...touched[side]]}}
+const sameSnap=(a,b)=>a&&b&&a.side===b.side&&JSON.stringify([a.corners,a.lines])===JSON.stringify([b.corners,b.lines]);
+function record(before,tag){if(!before)return;const after=hsnap(before.side);if(!after||sameSnap(before,after))return;const last=HIST[hix];
+  if(tag&&last&&last.tag===tag&&last.side===before.side&&performance.now()-last.t<1500&&hix===HIST.length-1){last.after=after;last.t=performance.now()}
+  else{HIST.splice(hix+1);HIST.push({side:before.side,before,after,tag,t:performance.now()});if(HIST.length>300)HIST.shift();hix=HIST.length-1}histUI()}
+function forgetSide(side){for(let k=HIST.length-1;k>=0;k--)if(HIST[k].side===side){HIST.splice(k,1);if(k<=hix)hix--}hix=Math.min(hix,HIST.length-1);histUI()}
+function histUI(){const u=$('#hUndo'),r=$('#hRedo');if(u)u.disabled=hbusy||hix<0;if(r)r.disabled=hbusy||hix>=HIST.length-1}
+async function applySnap(sn){const side=sn.side,sd=S[side];if(!sd.r)return;if(cur!==side)setSide(side);sel=null;hbusy=true;histUI();
+  try{const same=sn.corners.every((p,k)=>Math.hypot(p.x-sd.r.corners[k].x,p.y-sd.r.corners[k].y)<.01);let r=sd.r;
+    if(!same){sd.pendC=sn.corners;r=await analyseAsync(side,{corners:sn.corners})}
+    if(r){for(const k of SIDES){CC.setLine(r,k,'o',sn.lines[k].o);CC.setLine(r,k,'i',sn.lines[k].i)}touched[side]=new Set(sn.touched)}}
+  finally{hbusy=false;histUI();render()}}
+function undo(){if(hbusy||hix<0)return;const h=HIST[hix--];applySnap(h.before)}
+function redoStep(){if(hbusy||hix>=HIST.length-1)return;const h=HIST[++hix];applySnap(h.after)}
+$('#hUndo').onclick=undo;$('#hRedo').onclick=redoStep;
+addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.target.closest('input,textarea'))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redoStep()}});
 function tileTap(s){if(!S[s].src)return pick(s);if(cur!==s)setSide(s)}
 function setSide(s){cur=s;$('#tf').setAttribute('aria-pressed',s==='f');$('#tb').setAttribute('aria-pressed',s==='b');zoom=null;sel=null;if(corners)setCorners(false);render(true)}
 $('#tf').onclick=()=>tileTap('f');$('#tb').onclick=()=>tileTap('b');document.querySelectorAll('.rp').forEach(b=>b.onclick=()=>pick(b.dataset.rp));
 // start over for a new card: forget both sides, the identification and the picked photos
-function newCard(){for(const sd of['f','b']){const o=S[sd];o.tok=(o.tok||0)+1;for(const k of Object.keys(o))if(k!=='tok')delete o[k];touched[sd].clear()}S.ident=null;savedId=null;idWait=false;idJob++;try{AIB.f=AIB.b=null}catch(e){}
+function newCard(){HIST.length=0;hix=-1;histUI();for(const sd of['f','b']){const o=S[sd];o.tok=(o.tok||0)+1;for(const k of Object.keys(o))if(k!=='tok')delete o[k];touched[sd].clear()}S.ident=null;savedId=null;idWait=false;idJob++;try{AIB.f=AIB.b=null}catch(e){}
   $('#thumbs').innerHTML='';$('#idform')&&($('#idform').hidden=true);cur='f';$('#tf').setAttribute('aria-pressed','true');$('#tb').setAttribute('aria-pressed','false');zoom=null;sel=null;if(corners)setCorners(false);target=null;say('');render(true)}
 
 // ---------- inputs ----------
@@ -920,7 +943,7 @@ async function askVision(prompt,blobs){
   if(SAMPLE)return SAMPLE.json(prompt,{images:blobs});
   const b64=await Promise.all(blobs.map(b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)})));
   let r;try{r=await fetch(cfg.proxy+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images:b64}),signal:AbortSignal.timeout(150000)})}catch(err){throw{message:err&&err.name==='TimeoutError'?'the AI took too long':'couldn\'t reach the proxy'}}const j=await r.json().catch(()=>({error:'bad reply from the proxy (HTTP '+r.status+')'}));if(!r.ok||j.error)throw{message:j.error||('HTTP '+r.status)};return j}
-async function aiBorders(side){
+async function aiBorders(side){return;
   const sd=S[side];if(!sd.r||!idAvail())return;const job=sd.r;touched[side]=new Set();AIB[side]={state:'busy'};results();
   try{const{blob,map}=await borderGrid(side),ans=await askVision(ASK_BORDERS,[blob]);if(S[side].r!==job)return;let moved=0;
     for(const s of SIDES){const n=parseInt(ans&&ans[s],10),c=map[s][n-1];if(!c||touched[side].has(s))continue;if(Math.abs(c.pos-sd.r.lines[s].i)>.75){if(c.cur)continue;CC.useCandidate(sd.r,s,r2c(sd.r,s,c));moved++}}
