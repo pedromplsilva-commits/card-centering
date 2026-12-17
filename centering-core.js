@@ -127,8 +127,8 @@
   }
   // local contrast: each pixel against its neighbourhood (≈ 8 % of the photo), so a dark card on a dark mat or a pale card on
   // white still has crisp edges; colour is kept, only light is evened out
-  function contrastImage(D) {
-    const W = D.width, H = D.height, sc = Math.min(1, 900 / Math.max(W, H)), w = Math.round(W * sc), h = Math.round(H * sc), n = w * h, L = new Float32Array(n), C = new Float32Array(n * 3);
+  function contrastImage(D, maxSide = 900) {
+    const W = D.width, H = D.height, sc = Math.min(1, maxSide / Math.max(W, H)), w = Math.round(W * sc), h = Math.round(H * sc), n = w * h, L = new Float32Array(n), C = new Float32Array(n * 3);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = samp(D, (x + .5) / sc - .5, (y + .5) / sc - .5), i = y * w + x; C[i * 3] = p[0]; C[i * 3 + 1] = p[1]; C[i * 3 + 2] = p[2]; L[i] = .299 * p[0] + .587 * p[1] + .114 * p[2] }
     const r = Math.max(4, Math.round(Math.max(w, h) * .04)), box = A => { const T = new Float32Array(n), O = new Float32Array(n);
       for (let y = 0; y < h; y++) { let acc = 0; for (let x = -r; x <= r; x++) acc += A[y * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { T[y * w + x] = acc / (2 * r + 1); acc += A[y * w + Math.min(w - 1, x + r + 1)] - A[y * w + Math.max(0, x - r)] } }
@@ -663,6 +663,6 @@
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, colourMaps, rimScore, backScore, whitening };
+  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);

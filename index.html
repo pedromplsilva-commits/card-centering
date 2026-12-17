@@ -164,7 +164,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .imgbox.isempty{background:transparent}
 .imgbox #stage{background:transparent;border-radius:12px;padding:0}
 .tbar{padding:0 0 6px}
-.tbar .ic:disabled{opacity:.35}.tbar .dk .ic span{font-size:12px;white-space:nowrap}.tbar .dk .ic{padding-left:2px;padding-right:2px;min-width:0}
+.tbar .ic:disabled{opacity:.35}.tbar .ic.on{background:var(--ink);color:var(--bg)}.tbar .ic.on svg{stroke:var(--bg)}.tbar .dk .ic span{font-size:12px;white-space:nowrap}.tbar .dk .ic{padding-left:2px;padding-right:2px;min-width:0}
 .tbar .dk{box-shadow:none;background:var(--card)}.tbar .dk .ic{min-height:48px}.tbar .dk .ic:hover,.tbar .dk .ic:active{background:var(--soft)}
 .dock{background:transparent;padding:6px 0 0}.dock.off{display:none!important}
 .dock .dk{box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -204,6 +204,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <button id="mc" class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Corners</span></button>
       <button id="rot" class="ic"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Rotate</span></button>
       <button id="redo" class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg><span>Re-detect</span></button>
+      <button id="vis" class="ic" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Vision</span></button>
       <button id="hUndo" class="ic" disabled aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button>
       <button id="hRedo" class="ic" disabled aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span>Redo</span></button>
     </div>
@@ -488,7 +489,7 @@ function tabPos(r,s,w){ // grab tab: outer tab sits outside the line, inner tab 
   return vert(s)?{x:p+off,y:along,lx:p}:{x:along,y:p+off,ly:p};
 }
 function draw(){
-  if(!layout())return;const sd=S[cur],{dpr,img}=L;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.imageSmoothingQuality='high';
+  if(!layout())return;const sd=S[cur],{dpr}=L,img=vision?visionOf(L.img):L.img;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.imageSmoothingQuality='high';
   if(corners){cx.fillStyle='#16171a';cx.fillRect(0,0,cv.width,cv.height);drawImg(img);const k=cv.width/view.w,C=(drag&&drag.C||sd.pendC||sd.r.corners).map(q=>({x:(q.x+.5-view.ox)*k,y:(q.y+.5-view.oy)*k}));
     // shade everything outside the card so the outline reads at a glance
     cx.fillStyle='rgba(0,0,0,.38)';cx.beginPath();cx.rect(0,0,cv.width,cv.height);C.slice().reverse().forEach((q,i)=>i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y));cx.closePath();cx.fill('evenodd');
@@ -524,6 +525,12 @@ function draw(){
   if(act)loupe(img,act.lp,(T)=>{const s=act.s,lp=act.lp;for(const w of['o','i']){const v=r.lines[s][w],a=vert(s)?T({x:v,y:lp.y-1e4}):T({x:lp.x-1e4,y:v}),b=vert(s)?T({x:v,y:lp.y+1e4}):T({x:lp.x+1e4,y:v});for(const[lw,c]of[[3,'rgba(0,0,0,.5)'],[1.5,w==='o'?'#16d6f0':'#ff2d8a']]){cx.strokeStyle=c;cx.lineWidth=lw*dpr;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}},act.f,act.a);
 }
 
+// Card Vision: a high-contrast view of the photo (light evened out locally, fine detail lifted, like TAG's Card Vision) so
+// card edges, corners and border lines stand out while placing guides; switch it on and off from the tool box
+let vision=false;const VC=new WeakMap();
+function visionOf(src){let v=VC.get(src);if(v)return v;try{const w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h),{img,sc}=CC.contrastImage({width:w,height:h,data:d.data},1800);
+  const t=document.createElement('canvas');t.width=img.width;t.height=img.height;t.getContext('2d').putImageData(new ImageData(img.data,img.width,img.height),0,0);
+  v=document.createElement('canvas');v.width=w;v.height=h;const x=v.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(t,0,0,w,h);VC.set(src,v)}catch(e){v=src}return v}
 function drawImg(img){const k=cv.width/view.w,x0=Math.max(0,view.ox),y0=Math.max(0,view.oy),x1=Math.min(img.width,view.ox+view.w),y1=Math.min(img.height,view.oy+view.h);if(x1>x0&&y1>y0)cx.drawImage(img,x0,y0,x1-x0,y1-y0,(x0-view.ox)*k,(y0-view.oy)*k,(x1-x0)*k,(y1-y0)*k)}
 // magnifier: a round loupe in the corner of the view away from the finger, so the point being placed is never hidden
 function loupe(img,c,overlay,fp,alpha=1){const{dpr}=L,R=Math.round(Math.min(68,L.cw*.2))*dpr,z=4,k=cv.width/view.w*z,f=fp||drag.pc||drag.p0,left=f.x>L.cw/2,cxp=left?R+10*dpr:cv.width-R-10*dpr,cyp=R+10*dpr+(f.y<L.ch*.42&&Math.abs(f.x-(cxp/dpr))<R/dpr*1.6?cv.height-2*R-20*dpr:0);
@@ -610,6 +617,7 @@ async function applySnap(sn){const side=sn.side,sd=S[side];if(!sd.r)return;if(cu
   finally{hbusy=false;histUI();render()}}
 function undo(){if(hbusy||hix<0)return;const h=HIST[hix--];applySnap(h.before)}
 function redoStep(){if(hbusy||hix>=HIST.length-1)return;const h=HIST[++hix];applySnap(h.after)}
+$('#vis').onclick=()=>{vision=!vision;$('#vis').setAttribute('aria-pressed',vision);$('#vis').classList.toggle('on',vision);if(vision)say('Card Vision on: edges and corners in high contrast.');render()};
 $('#hUndo').onclick=undo;$('#hRedo').onclick=redoStep;
 addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.target.closest('input,textarea'))return;const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redoStep()}});
 function tileTap(s){if(!S[s].src)return pick(s);if(cur!==s)setSide(s)}
