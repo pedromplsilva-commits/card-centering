@@ -116,7 +116,16 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 #cv{display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;border-radius:10px}
 #stage.over{outline:3px dashed var(--acc);outline-offset:-4px}
 #empty{position:absolute;inset:0;display:none;place-items:center;color:var(--mut);text-align:center;padding:20px}
-.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.under{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:10px}.under .key{margin:0}.under .hint{margin:0}
+.score{margin-top:12px;border-radius:18px;background:var(--ink);color:var(--bg);overflow:hidden}.score[hidden]{display:none!important}
+.score .psab{margin:0;border-radius:0;background:none;padding:14px 14px 12px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid rgba(255,255,255,.14)}
+.rr{padding:12px 14px 14px;font-variant-numeric:tabular-nums}.rr+.rr{border-left:1px solid rgba(255,255,255,.14)}
+.rr .rh{display:flex;align-items:baseline;justify-content:space-between;gap:6px}.rr small{font-size:12px;font-weight:700;opacity:.7}.rr b{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.rr .tr{position:relative;height:8px;margin-top:8px;border-radius:4px;background:rgba(255,255,255,.16)}
+.rr .zn{position:absolute;top:0;bottom:0;border-radius:4px;background:rgba(46,204,113,.38)}.rr .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.5)}
+.rr .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 3px rgba(0,0,0,.35)}.rr .dot.out{background:#ffb020}
+.rr .ends{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;font-weight:700;opacity:.6}
 .ax{border-radius:14px;background:var(--soft);padding:8px 8px 10px;font-variant-numeric:tabular-nums}
 .ax .ah{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 6px;padding:0 4px 6px}
 .ax .ah small{flex:1 0 100%;font-size:12px;color:var(--mut);font-weight:700}
@@ -195,10 +204,11 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <button id="cdone" class="ok">Done</button>
     </div>
   </div>
-  <p class="hint" id="hint">Drag a tab to move a line. Tap a measurement to zoom in.</p>
-  <div class="chips" id="chips"></div>
-  <div class="psab" id="cand" hidden><div class="pg"><small>PSA</small><b id="candg">–</b></div><div class="pt"><b id="candt"></b><span id="candp"></span><p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add to To Grade</button></p></div></div>
-  <div class="key" id="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div>
+  <div class="under" id="under"><div class="key" id="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div><p class="hint" id="hint">Drag a tab to move a line.</p></div>
+  <div class="score" id="score" hidden>
+  <div class="psab" id="cand"><div class="pg"><small>PSA</small><b id="candg">–</b></div><div class="pt"><b id="candt"></b><span id="candp"></span><p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add to To Grade</button></p></div></div>
+    <div class="chips" id="chips"></div>
+  </div>
 </section>
 
 <style>
@@ -625,18 +635,19 @@ function psaAxis(w,side){const G=PSA().g,k=side==='f'?2:3;for(const r of G)if(r[
 function results(){
   const mf=S.f.r?CC.measure(S.f.r,cfg.method):null,mb=S.b.r?CC.measure(S.b.r,cfg.method):null,m=cur==='f'?mf:mb;
   const chip=s=>`<button class="chip" data-s="${s}" aria-pressed="${zoom===s}"><small>${NM[s]}</small><b>${m?m.mm[s].toFixed(2):'—'}</b><small>mm</small></button>`;
-  const ax=(a,b,t,sh)=>{const w=m?Math.max(sh,100-sh):null,lim=psaLim(cur),g=m?psaAxis(w,cur):null,cls=g==='10'?'':g==='9'?'m':'l',lw=m?Math.min(sh,100-sh):50;
-    return`<div class="ax"><div class="ah"><small>${t}</small>${m?`<b>${pr(Math.max(sh,100-sh))}</b><i class="${cls}">PSA ${g}</i>`:'<b>—</b>'}</div>${m?`<div class="bar" title="PSA 10 limit ${lim}/${100-lim}"><span style="left:${lw}%;right:${lw}%"></span><em style="left:calc(${100-lim}% - 1px)"></em><em style="left:calc(${lim}% - 1px)"></em></div>`:''}<div class="pr">${chip(a)}${chip(b)}</div></div>`};
-  $('#chips').innerHTML=ax('L','R','Left / Right',m?m.pl:50)+ax('T','B','Top / Bottom',m?m.pt:50);
+  // one row per axis: the ratio, and where it sits against PSA's 10 zone (green); the dot is the first side's share
+  const ax=(a,b,t,sh)=>{const lim=psaLim(cur),w=Math.max(sh,100-sh),inz=Math.round(w)<=lim,pos=Math.max(2,Math.min(98,50+(sh-50)*(50/Math.max(lim-50+10,15))));const zl=50-(lim-50)*(50/Math.max(lim-50+10,15));
+    return`<div class="rr"><div class="rh"><small>${t}</small><b>${m?pr(w):'—'}</b></div>${m?`<div class="tr" title="PSA 10 zone up to ${lim}/${100-lim}"><span class="zn" style="left:${zl}%;right:${zl}%"></span><span class="mid"></span><span class="dot${inz?'':' out'}" style="left:${pos}%"></span></div><div class="ends"><span>${NM[a]}</span><span>${NM[b]}</span></div>`:''}</div>`};
+  $('#chips').innerHTML=m?ax('L','R','Left / Right',m.pl)+ax('T','B','Top / Bottom',m.pt):'';
   $('#dkTools').hidden=corners||!!sel;$('#dkNudge').hidden=corners||!sel;$('#dkCorners').hidden=!corners;
   if(sel&&m)$('#flab').innerHTML=`${NM[sel.s]} ${sel.w==='o'?'card edge':'border'}<b>${m.mm[sel.s].toFixed(2)} mm</b>`;
-  const ab=AIB[cur];$('#hint').textContent=ab&&ab.state==='busy'&&!sel&&!corners?'AI is checking the borders…':ab&&ab.state==='done'&&!sel&&!corners&&!zoom?(ab.moved?`AI corrected ${ab.moved} border${ab.moved>1?'s':''}. Drag a tab to adjust.`:'AI confirmed the borders. Drag a tab to adjust.'):corners?'':sel?'Fine-tune with − / +, or keep dragging.':zoom?'Tap the measurement again to zoom out.':'Drag a tab to move a line. Tap a measurement to zoom in.';
+  const ab=AIB[cur];$('#hint').textContent=ab&&ab.state==='busy'&&!sel&&!corners?'AI is checking the borders…':ab&&ab.state==='done'&&!sel&&!corners&&!zoom?(ab.moved?`AI corrected ${ab.moved} border${ab.moved>1?'s':''}. Drag a tab to adjust.`:'AI confirmed the borders. Drag a tab to adjust.'):corners?'':sel?'Fine-tune with − / +, or keep dragging.':zoom?'Tap the measurement again to zoom out.':'Drag a tab to move a line.';
   thumb('f',mf);thumb('b',mb);
   const G=CC.grade(mf,mb,{cardType:cfg.ctype});
   $('#gl').innerHTML=G.map(g=>{const n=g.best?g.best.split(' '):['—'],cls=g.best==null?'':g.top?'t':g.bestIdx>=0&&g.bestIdx<=2?'m':'l';
     return`<div class="gr${g.id==='psa'?' psa':''}"><div class="nm">${g.name}</div><div class="dt">Front <b>${esc(g.front??'add photo')}</b> · Back <b>${esc(g.back??'add photo')}</b>${g.withLeeway?`<br>${esc(g.withLeeway)} possible with leeway`:''}${g.borderlineUp?`<br><span class="tag">Borderline: ${esc(g.borderlineUp)} possible</span>`:g.borderlineDown?`<br><span class="tag">Borderline</span>`:''}</div><div class="pill ${cls}"><b>${esc(n[0])}</b><small>${esc(n.slice(1).join(' ')||' ')}</small></div></div>`}).join('');
   verdict(G,mf,mb);if(savedId)syncSaved();mine();idUI();
-  const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#chips','#dock','#hint'])$(q).style.display=hc?'':'none';
+  const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#chips','#dock','#under'])$(q).style.display=hc?'':'none';
   $('#basis').textContent=hf&&hb?'':hf?'front only':hb?'back only':'';
   $('#fupf').hidden=hf;$('#fupb').hidden=hb;
   $('#fileb').textContent=!hf?'Upload front':!hb?'Upload back':`Replace ${cur==='f'?'front':'back'}`;
@@ -680,7 +691,7 @@ function addCurrent(status){const L=store.get('mine',[]),it=snapItem(status);if(
   store.set('mine',L.slice(0,80));if(status==='toGrade'){flt='toGrade';store.set('flt',flt)}mine();say(status==='toGrade'?'Added to your To Grade list.':'Saved.')}
 let syncT=0;function syncSaved(){clearTimeout(syncT);syncT=setTimeout(()=>{const L=store.get('mine',[]),i=L.findIndex(c=>c.id===savedId);if(i<0)return;const it=snapItem(L[i].status||'saved');if(!it)return;
   L[i]={...it,id:savedId,status:L[i].status,actual:L[i].actual,sentDate:L[i].sentDate,name:L[i].name||it.name,card:S.ident||L[i].card,date:L[i].date};store.set('mine',L);mine()},500)}
-function candUI(){const c=candidate(),el=$('#cand');if(!c){el.hidden=true;return}
+function candUI(){const c=candidate(),el=$('#cand');$('#score').hidden=!c;if(!c)return;
   const inList=savedId&&store.get('mine',[]).some(x=>x.id===savedId&&x.status==='toGrade');el.hidden=false;el.classList.toggle('t',!!c.psa.top);
   const pg=c.psa.best.split(' ')[0],only=!c.mb?'front':!c.mf?'back':'';$('#candg').textContent=pg;
   $('#candt').textContent=(c.psa.top?'PSA 10 potential':`PSA ${pg} on centering`)+(only?` (${only} only so far)`:'');
