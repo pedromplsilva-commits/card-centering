@@ -540,7 +540,7 @@ Prefer: the whole card visible, photographed straight-on from directly above (no
 Never pick: profile pictures, people, packaging, screenshots, several cards together, or close-ups that crop the card.
 Reply with only JSON: {"front":1,"back":2}. Use null when no photo shows that side clearly.`,thumbs);
     const ix=v=>{const n=parseInt(v,10);return n>=1&&n<=pool.length?pool[n-1]:null};const f=ix(ans&&ans.front),b=ix(ans&&ans.back);
-    if(ans&&('front' in ans||'back' in ans)){out.front=f;out.back=b!==f?b:null;out.by='ai';return out}}catch(e){}}
+    if(ans&&('front' in ans||'back' in ans)){out.front=f;out.back=b!==f?b:null;out.by='ai';if(out.front&&out.front.back&&!(out.back&&out.back.back))[out.front,out.back]=[out.back,out.front];return out}}catch(e){}}
   out.back=pool.filter(x=>x.back)[0]||null;out.front=pool.filter(x=>!x.back)[0]||null;return out}
 function drawer(on){$('#drw').hidden=!on;document.body.style.overflow=on?'hidden':'';$('#dmsg').textContent='';if(on)setTimeout(()=>$('#lu').focus(),60);else $('#lnkb').focus()}
 $('#lnkb').onclick=()=>drawer(true);$('#dx').onclick=()=>drawer(false);$('#dbd').onclick=()=>drawer(false);
@@ -559,7 +559,7 @@ $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();c
     shown.forEach(([lab,c])=>{const f=document.createElement('figure'),im=document.createElement('img');im.src=URL.createObjectURL(c.blob);im.alt=lab;const cap=document.createElement('figcaption');cap.textContent=lab;f.append(im,cap);$('#thumbs').append(f)});
     if(pick.front)loadBlob(pick.front.blob,'f');if(pick.back)setTimeout(()=>loadBlob(pick.back.blob,'b'),pick.front?400:0);
     const skipped=pick.total-shown.length;
-    say(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`);
+    toast(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`);
   }catch(err){say(`Couldn't import: ${String(err.message).replace(/[.\s]+$/,'')}. Instead, open the listing, long-press a photo, choose "Copy image address" (or "Copy link") and import that link, or save the photo and upload it.`,1)}};
 $('#osz').value=cfg.size;$('#oct').value=cfg.ctype;$('#omt').value=cfg.method;
 $('#osz').onchange=e=>{cfg.size=e.target.value;store.set('size',cfg.size);for(const s of'fb')if(S[s].D)analyse(s);reset()};
