@@ -534,11 +534,11 @@ async function pickPhotos(blobs){
   const pool=cands.filter(x=>x.score>.08).sort((a,b)=>b.score-a.score).slice(0,8);
   if(pool.length&&!SAMPLE&&cfg.proxy){try{
     const thumbs=await Promise.all(pool.map(x=>{const t=document.createElement('canvas'),s=Math.min(1,480/Math.max(x.c.width,x.c.height));t.width=Math.round(x.c.width*s);t.height=Math.round(x.c.height*s);t.getContext('2d').drawImage(x.c,0,0,t.width,t.height);return new Promise(r=>t.toBlob(r,'image/jpeg',.85))}));
-    const ans=await askVision(`These ${pool.length} photos (numbered 1 to ${pool.length} in the order given) come from one listing of a single trading card.
+    const ans=await Promise.race([askVision(`These ${pool.length} photos (numbered 1 to ${pool.length} in the order given) come from one listing of a single trading card.
 Pick the ONE photo that best shows the card FRONT and the ONE that best shows the card BACK (a Pokémon card back is blue with a Poké Ball).
 Prefer: the whole card visible, photographed straight-on from directly above (not at an angle), flat, sharp, card filling much of the photo, no hand or fingers covering it, card alone (not several cards). A sleeve, toploader or graded slab is fine.
 Never pick: profile pictures, people, packaging, screenshots, several cards together, or close-ups that crop the card.
-Reply with only JSON: {"front":1,"back":2}. Use null when no photo shows that side clearly.`,thumbs);
+Reply with only JSON: {"front":1,"back":2}. Use null when no photo shows that side clearly.`,thumbs),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),20000))]);
     const ix=v=>{const n=parseInt(v,10);return n>=1&&n<=pool.length?pool[n-1]:null};const f=ix(ans&&ans.front),b=ix(ans&&ans.back);
     if(ans&&('front' in ans||'back' in ans)){out.front=f;out.back=b!==f?b:null;out.by='ai';if(out.front&&out.front.back&&!(out.back&&out.back.back))[out.front,out.back]=[out.back,out.front];return out}}catch(e){}}
   out.back=pool.filter(x=>x.back)[0]||null;out.front=pool.filter(x=>!x.back)[0]||null;return out}
