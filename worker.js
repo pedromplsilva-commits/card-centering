@@ -4,7 +4,8 @@
 // Settings (Worker → Settings → Variables and Secrets). Set ONE of the two AI keys:
 //   GEMINI_API_KEY     (secret)   FREE: key from aistudio.google.com, no card needed
 //   ANTHROPIC_API_KEY  (secret)   paid: key from console.anthropic.com
-//   MODEL              (optional) defaults to gemini-3.8-flash for Gemini, claude-sonnet-5-5 for Claude
+//   MODEL              (optional) Gemini: comma-separated list tried in order when one is busy
+//                      (default gemini-3.8-flash,gemini-3.6-flash); Claude: default claude-sonnet-5-5
 //   ALLOWED_ORIGIN     (optional) defaults to https://pedromplsilva-commits.github.io
 //   POKEMONTCG_KEY     (secret, optional)  free key from dev.pokemontcg.io, for a higher daily limit
 //
@@ -16,7 +17,7 @@
 
 const DEFAULT_ORIGIN = 'https://pedromplsilva-commits.github.io';
 const DEFAULT_CLAUDE = 'claude-sonnet-5-5';
-const DEFAULT_GEMINI = 'gemini-3.8-flash';
+const DEFAULT_GEMINI = 'gemini-3.8-flash,gemini-3.6-flash';
 const MAX_BODY = 8 * 1024 * 1024;
 
 export default {
@@ -63,21 +64,41 @@ async function vision(req, env) {
 }
 
 async function askGemini(prompt, images, env) {
-  const model = env.MODEL || DEFAULT_GEMINI;
+  const models = (env.MODEL || DEFAULT_GEMINI).split(',').map((m) => m.trim()).filter(Boolean);
   const parts = images.map((data) => ({ inline_data: { mime_type: 'image/jpeg', data } }));
   parts.push({ text: prompt });
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4096 },
-    }),
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 4096 },
   });
-  const j = await r.json();
-  if (!r.ok) throw new Error((j.error && j.error.message) || 'Gemini API error ' + r.status);
-  const c = j.candidates && j.candidates[0];
-  return ((c && c.content && c.content.parts) || []).map((p) => p.text || '').join('');
+  let lastError = 'Gemini did not answer';
+  // Free models are sometimes overloaded: try each model, and each one twice, before giving up.
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let r;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
+          body,
+          signal: AbortSignal.timeout(30000),
+        });
+      } catch (e) {
+        lastError = model + ' timed out';
+        continue;
+      }
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const c = j.candidates && j.candidates[0];
+        return ((c && c.content && c.content.parts) || []).map((p) => p.text || '').join('');
+      }
+      lastError = (j.error && j.error.message) || 'Gemini API error ' + r.status;
+      if (r.status === 404) break; // model name not available: go to the next model
+      if (r.status !== 429 && r.status !== 500 && r.status !== 503) throw new Error(lastError);
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+  }
+  throw new Error(lastError);
 }
 
 async function askClaude(prompt, images, env) {
