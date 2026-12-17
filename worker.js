@@ -5,7 +5,7 @@
 //   GEMINI_API_KEY     (secret)   FREE: key from aistudio.google.com, no card needed
 //   ANTHROPIC_API_KEY  (secret)   paid: key from console.anthropic.com
 //   MODEL              (optional) Gemini: comma-separated list tried in order when one is busy
-//                      (default gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite); Claude: default claude-sonnet-5-5
+//                      (default gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.6-flash); Claude: default claude-sonnet-5-5
 //   ALLOWED_ORIGIN     (optional) defaults to https://pedromplsilva-commits.github.io
 //   POKEMONTCG_KEY     (secret, optional)  free key from dev.pokemontcg.io, for a higher daily limit
 //
@@ -17,7 +17,7 @@
 
 const DEFAULT_ORIGIN = 'https://pedromplsilva-commits.github.io';
 const DEFAULT_CLAUDE = 'claude-sonnet-5-5';
-const DEFAULT_GEMINI = 'gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite';
+const DEFAULT_GEMINI = 'gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.6-flash';
 const MAX_BODY = 8 * 1024 * 1024;
 
 export default {
@@ -79,7 +79,7 @@ async function askGemini(prompt, images, env) {
       },
     });
   let lastError = 'Gemini did not answer';
-  // Free models are sometimes overloaded: try each model, and each one twice, before giving up.
+  // Free models are often overloaded: when one is busy or slow, move straight on to the next.
   for (const model of models) {
     let thinking = true;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -89,12 +89,12 @@ async function askGemini(prompt, images, env) {
           method: 'POST',
           headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'content-type': 'application/json' },
           body: makeBody(thinking),
-          signal: AbortSignal.timeout(40000),
+          signal: AbortSignal.timeout(20000),
         });
       } catch (e) {
         lastError = model + ' timed out';
         console.error(lastError);
-        continue;
+        break;
       }
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
@@ -110,8 +110,7 @@ async function askGemini(prompt, images, env) {
       if (r.status === 400 && thinking && /thinking/i.test(lastError)) { thinking = false; attempt--; continue; }
       if (r.status === 404) break; // model name not available: go to the next model
       if (r.status !== 429 && r.status !== 500 && r.status !== 503) throw new Error(lastError);
-      if (attempt >= 1) break; // still busy after a retry: try the next model
-      await new Promise((res) => setTimeout(res, 1500));
+      break; // busy: try the next model
     }
   }
   throw new Error(lastError);
