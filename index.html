@@ -156,11 +156,13 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .chip small{font-size:12px;color:var(--mut);font-weight:600}
 .chip b{font-size:17px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}.chip[aria-pressed=true] small{color:inherit;opacity:.7}
-.tbar{position:sticky;top:0;z-index:6;background:var(--card);padding:6px 0 8px;margin-top:8px}
-.tbar .dk{box-shadow:none;background:var(--soft)}.tbar .dk .ic{min-height:48px}.tbar .dk .ic:hover,.tbar .dk .ic:active{background:var(--card)}
-.tbar .key{justify-content:center;margin-top:6px;font-size:12px}
-.dock{position:sticky;bottom:0;z-index:6;background:var(--card);padding:8px 0 calc(6px + env(safe-area-inset-bottom))}.dock.off{display:none!important}
-.dock .dk{box-shadow:0 -2px 10px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.08)}
+.imgbox{margin-top:10px;background:light-dark(#e9e8e3,#0b0b0c);border-radius:16px;padding:6px}
+.imgbox.isempty{background:transparent}
+.imgbox #stage{background:transparent;border-radius:12px;padding:0}
+.tbar{padding:0 0 6px}
+.tbar .dk{box-shadow:none;background:var(--card)}.tbar .dk .ic{min-height:48px}.tbar .dk .ic:hover,.tbar .dk .ic:active{background:var(--soft)}
+.dock{background:transparent;padding:6px 0 0}.dock.off{display:none!important}
+.dock .dk{box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .ng{display:flex;gap:6px;flex:none}.dock .nl{text-align:left;padding-left:10px}.dock .nl b{display:block;color:var(--ink);font-size:17px}
 .dk{display:flex;gap:4px;background:var(--card);border-radius:12px;padding:4px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .dk[hidden]{display:none}
@@ -191,6 +193,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <div class="st2" id="sb"><button id="tb" class="tile" aria-pressed="false"><span class="th"><canvas id="tcb"></canvas></span><span class="tl"></span></button><button class="rp" data-rp="b" aria-label="Replace back photo" title="Replace photo" hidden><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button></div>
     </div>
   </div>
+  <div class="imgbox" id="imgbox">
   <div class="tbar" id="tbar">
     <div class="dk" id="dkTools" role="toolbar" aria-label="Card tools">
       <button id="mc" class="ic"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Corners</span></button>
@@ -198,7 +201,6 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <button id="whole" class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/></svg><span>Is a scan</span></button>
       <button id="redo" class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg><span>Re-detect</span></button>
     </div>
-    <div class="key" id="key"><span><i style="background:var(--out)"></i>Card edge</span><span><i style="background:var(--inn)"></i>Border</span></div>
   </div>
   <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="eup">Scan card</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Photo library, camera or files · <a href="#" id="samp">try a sample card</a></p></div></div></div>
   <div class="dock" id="dock" role="toolbar" aria-label="Card controls">
@@ -210,6 +212,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <div class="nl">Drag the 4 corners onto the card's edges</div>
       <button id="cdone" class="ok">Done</button>
     </div>
+  </div>
   </div>
   <div class="under" id="under"><p class="hint" id="hint">Drag a tab to move a line.</p></div>
   <div class="score" id="score" hidden>
@@ -447,9 +450,10 @@ function goView(v,instant){target=v;if(instant){view={...v};return}const from={.
 
 // ---------- draw ----------
 let L={};
+let stableH=0,stableW=0;function screenH(){if(innerWidth!==stableW||!stableH){stableW=innerWidth;stableH=innerHeight}return stableH} // fixed per width (only rotation changes it)
 function layout(){
-  const sd=S[cur],img=corners?sd.src:sd.rc;$('#empty').style.display=img?'none':'grid';$('#stage').classList.toggle('isempty',!img);cv.style.display=img?'block':'none';if(!img)return false;
-  const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=Math.max(300,innerWidth<700?innerHeight-230:innerHeight*.8-120),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
+  const sd=S[cur],img=corners?sd.src:sd.rc;$('#empty').style.display=img?'none':'grid';$('#stage').classList.toggle('isempty',!img);$('#imgbox').classList.toggle('isempty',!img);cv.style.display=img?'block':'none';if(!img)return false;
+  const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=Math.max(300,innerWidth<700?screenH()-240:screenH()*.8-120),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
   let w=box,h=w/a;if(h>maxH){h=maxH;w=h*a}const dpr=devicePixelRatio||1;w=Math.round(w);h=Math.round(h);
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
   L={dpr,cw:w,ch:h,img};return true;
@@ -492,16 +496,17 @@ function draw(){
     else if(vert(s)){lx=s==='L'?X(inner)+36*dpr:X(inner)-36*dpr-tw;ly=Y(r.pad+r.H*.32)-th/2}else{lx=X(r.pad+r.W*.5)-tw/2;ly=s==='T'?Y(inner)+26*dpr:Y(inner)-26*dpr-th}
     lx=Math.max(4*dpr,Math.min(cv.width-tw-4*dpr,lx));cx.fillStyle='rgba(18,19,21,.86)';cx.beginPath();cx.roundRect(lx,ly,tw,th,th/2);cx.fill();cx.fillStyle='#fff';cx.fillText(txt,lx+8*dpr,ly+th/2+fs*.36);
   }
-  if(drag&&drag.s&&drag.lp)loupe(img,drag.lp,(T)=>{const s=drag.s;for(const w of['o','i']){const v=r.lines[s][w],a=vert(s)?T({x:v,y:drag.lp.y-1e4}):T({x:drag.lp.x-1e4,y:v}),b=vert(s)?T({x:v,y:drag.lp.y+1e4}):T({x:drag.lp.x+1e4,y:v});for(const[lw,c]of[[3,'rgba(0,0,0,.5)'],[1.5,w==='o'?'#16d6f0':'#ff2d8a']]){cx.strokeStyle=c;cx.lineWidth=lw*dpr;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}});
+  const fineLeft=fineUntil-performance.now(),act=drag&&drag.s?{s:drag.s,lp:drag.lp,a:1,f:null}:(!drag&&sel&&fineLeft>0)?(()=>{const t=tabPos(r,sel.s,sel.w),kb=view.w/L.cw,v=r.lines[sel.s][sel.w],along=vert(sel.s)?view.oy+t.y*kb:view.ox+t.x*kb;return{s:sel.s,lp:vert(sel.s)?{x:v,y:along}:{x:along,y:v},a:Math.min(1,fineLeft/700),f:t}})():null;
+  if(act)loupe(img,act.lp,(T)=>{const s=act.s,lp=act.lp;for(const w of['o','i']){const v=r.lines[s][w],a=vert(s)?T({x:v,y:lp.y-1e4}):T({x:lp.x-1e4,y:v}),b=vert(s)?T({x:v,y:lp.y+1e4}):T({x:lp.x+1e4,y:v});for(const[lw,c]of[[3,'rgba(0,0,0,.5)'],[1.5,w==='o'?'#16d6f0':'#ff2d8a']]){cx.strokeStyle=c;cx.lineWidth=lw*dpr;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}},act.f,act.a);
 }
 
 function drawImg(img){const k=cv.width/view.w,x0=Math.max(0,view.ox),y0=Math.max(0,view.oy),x1=Math.min(img.width,view.ox+view.w),y1=Math.min(img.height,view.oy+view.h);if(x1>x0&&y1>y0)cx.drawImage(img,x0,y0,x1-x0,y1-y0,(x0-view.ox)*k,(y0-view.oy)*k,(x1-x0)*k,(y1-y0)*k)}
 // magnifier: a round loupe in the corner of the view away from the finger, so the point being placed is never hidden
-function loupe(img,c,overlay){const{dpr}=L,R=Math.round(Math.min(68,L.cw*.2))*dpr,z=4,k=cv.width/view.w*z,f=drag.pc||drag.p0,left=f.x>L.cw/2,cxp=left?R+10*dpr:cv.width-R-10*dpr,cyp=R+10*dpr+(f.y<L.ch*.42&&Math.abs(f.x-(cxp/dpr))<R/dpr*1.6?cv.height-2*R-20*dpr:0);
-  const T=q=>({x:cxp+(q.x+.5-c.x-.5)*k,y:cyp+(q.y+.5-c.y-.5)*k});cx.save();cx.beginPath();cx.arc(cxp,cyp,R,0,7);cx.fillStyle='#16171a';cx.fill();cx.clip();
+function loupe(img,c,overlay,fp,alpha=1){const{dpr}=L,R=Math.round(Math.min(68,L.cw*.2))*dpr,z=4,k=cv.width/view.w*z,f=fp||drag.pc||drag.p0,left=f.x>L.cw/2,cxp=left?R+10*dpr:cv.width-R-10*dpr,cyp=R+10*dpr+(f.y<L.ch*.42&&Math.abs(f.x-(cxp/dpr))<R/dpr*1.6?cv.height-2*R-20*dpr:0);
+  const T=q=>({x:cxp+(q.x+.5-c.x-.5)*k,y:cyp+(q.y+.5-c.y-.5)*k});cx.save();cx.globalAlpha=alpha;cx.beginPath();cx.arc(cxp,cyp,R,0,7);cx.fillStyle='#16171a';cx.fill();cx.clip();
   const sw=2*R/k;cx.imageSmoothingEnabled=true;cx.drawImage(img,c.x-sw/2,c.y-sw/2,sw,sw,cxp-R,cyp-R,2*R,2*R);overlay(T,k);
   cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1*dpr;cx.beginPath();cx.moveTo(cxp-10*dpr,cyp);cx.lineTo(cxp-3*dpr,cyp);cx.moveTo(cxp+3*dpr,cyp);cx.lineTo(cxp+10*dpr,cyp);cx.moveTo(cxp,cyp-10*dpr);cx.lineTo(cxp,cyp-3*dpr);cx.moveTo(cxp,cyp+3*dpr);cx.lineTo(cxp,cyp+10*dpr);cx.stroke();cx.restore();
-  cx.strokeStyle='#fff';cx.lineWidth=3*dpr;cx.beginPath();cx.arc(cxp,cyp,R,0,7);cx.stroke();cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=1*dpr;cx.beginPath();cx.arc(cxp,cyp,R+2*dpr,0,7);cx.stroke()}
+  cx.save();cx.globalAlpha=alpha;cx.strokeStyle='#fff';cx.lineWidth=3*dpr;cx.beginPath();cx.arc(cxp,cyp,R,0,7);cx.stroke();cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=1*dpr;cx.beginPath();cx.arc(cxp,cyp,R+2*dpr,0,7);cx.stroke();cx.restore()}
 // ---------- dragging: tabs first, a line only when it is unambiguous; movement is relative ----------
 function pt(e){const b=cv.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}}
 function hit(p){const r=S[cur].r,sides=zoom?[zoom]:SIDES;let best=null,bd=26;
@@ -526,7 +531,7 @@ cv.addEventListener('pointerdown',e=>{
   else{const h=hit(p);if(!h){if(sel){sel=null;render()}return}sel=h;
     const kb=view.w/L.cw,v0=S[cur].r.lines[h.s][h.w],along=vert(h.s)?view.oy+p.y*kb:view.ox+p.x*kb;
     drag={id:e.pointerId,s:h.s,w:h.w,p0:p,pc:p,lt:e.timeStamp,acc:{x:0,y:0},v0,kb,lp:vert(h.s)?{x:v0,y:along}:{x:along,y:v0}}}
-  try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();document.body.classList.add('dragging');frame();
+  fineLoupe(false);try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault();document.body.classList.add('dragging');frame();
 });
 cv.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;e.preventDefault();
@@ -549,13 +554,15 @@ addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id)endDrag(e)},true
 let raf=0;function live(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw();results()})}
 
 // ---------- controls ----------
-function nudge(d){const sd=S[cur];if(!sd.r||!sel)return;touched[cur].add(sel.s);const s=sel.s,inw=s==='L'||s==='T'?1:-1;CC.setLine(sd.r,s,sel.w,sd.r.lines[s][sel.w]+d*inw*.25);render()}
+// after − / + the magnifier stays up for 20 s, then fades; dragging or another tap brings it back
+let fineUntil=0,fineT=0;function fineLoupe(on){clearTimeout(fineT);if(!on){fineUntil=0;return}fineUntil=performance.now()+20000;fineT=setTimeout(function fade(){if(performance.now()<fineUntil+50){requestAnimationFrame(()=>{draw();fade()})}},19300)}
+function nudge(d){const sd=S[cur];if(!sd.r||!sel)return;fineLoupe(true);touched[cur].add(sel.s);const s=sel.s,inw=s==='L'||s==='T'?1:-1;CC.setLine(sd.r,s,sel.w,sd.r.lines[s][sel.w]+d*inw*.25);render()}
 $('#np').onclick=()=>nudge(1);$('#nm').onclick=()=>nudge(-1);
 cv.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key];if(!d||!sel)return;e.preventDefault();CC.setLine(S[cur].r,sel.s,sel.w,S[cur].r.lines[sel.s][sel.w]+d*(e.shiftKey?2:.25));render()});
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b||!S[cur].r)return;const s=b.dataset.s;if(corners)setCorners(false);
   if(zoom===s){zoom=null;sel=null;goView(fullView(S[cur].r))}else{zoom=s;sel={s,w:'i'};goView(zoomView(S[cur].r,s))}render()};
 function setCorners(on){corners=on;zoom=null;sel=null;const sd=S[cur];if(sd.r){const W=sd.src.width,H=sd.src.height,m=.08;goView(on?{ox:-W*m,oy:-H*m,w:W*(1+2*m),h:H*(1+2*m)}:fullView(sd.r),true)}render()}
-$('#mc').onclick=()=>{if(S[cur].r)setCorners(true)};$('#cdone').onclick=()=>setCorners(false);$('#ndone').onclick=()=>{sel=null;render()};
+$('#mc').onclick=()=>{if(S[cur].r)setCorners(true)};$('#cdone').onclick=()=>setCorners(false);$('#ndone').onclick=()=>{sel=null;fineLoupe(false);render()};
 $('#rot').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.rotate(sd.D,sd.r,{size:cfg.size}));reset();aiBorders(cur);if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
 $('#whole').onclick=()=>{const sd=S[cur];if(!sd.r)return;setResult(cur,CC.wholeImage(sd.D,{size:cfg.size}));reset();aiBorders(cur);if(cur==='f'&&(!S.ident||S.ident.source!=='you'))autoId()};
 $('#redo').onclick=()=>{if(!S[cur].D)return;analyse(cur);reset();aiBorders(cur)};
