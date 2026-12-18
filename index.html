@@ -25,7 +25,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
 </head>
 <body>
 <div id="scan" class="scan" hidden role="dialog" aria-modal="true" aria-label="Scan your card">
-  <div class="sc-top"><button type="button" class="sc-x" id="scx" aria-label="Close scanner"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><div class="sc-brand">Centering<span>.</span></div><div class="sc-steps"><span id="scs1" class="on"></span><span id="scs2"></span></div></div>
+  <div class="sc-top"><button type="button" class="sc-x" id="scx" aria-label="Close scanner"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><div class="sc-brand">Centering<span>.</span></div><div class="sc-tr"><button type="button" class="sc-fl" id="scfl" hidden aria-label="Flash" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button><div class="sc-steps"><span id="scs1" class="on"></span><span id="scs2"></span></div></div></div>
   <div class="sc-stage">
     <div class="lvl lvl-h t"><b></b></div>
     <div class="lvl lvl-v l"><b></b></div>
@@ -390,7 +390,7 @@ header .wrap{padding-block:14px 6px}header .wrap+.wrap{padding-block:0}
 #escan{display:inline-flex;align-items:center;justify-content:center;gap:10px}#escan svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .loglink{display:block;margin:18px auto 0;min-height:40px;padding:0 16px;border-radius:99px;background:var(--soft);color:var(--ink);font-size:14px;font-weight:700}.loglink[hidden]{display:none}
 .scan{position:fixed;inset:0;z-index:80;background:#141417;color:#fff;display:flex;flex-direction:column;gap:12px;padding:max(8px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overscroll-behavior:none;touch-action:none;font-family:inherit}.scan[hidden]{display:none}
-.sc-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:46px}
+.sc-top{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;min-height:46px}
 .sc-x{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center}.sc-x svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .sc-brand{text-align:center;font-size:21px;font-weight:800;letter-spacing:-.03em}.sc-brand span{color:var(--acc)}
 .sc-steps{display:flex;gap:5px;justify-content:flex-end}.sc-steps span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}.sc-steps .on{background:#4f8ff7;width:18px;border-radius:4px}.sc-steps .done{background:#5fd39a}
@@ -475,6 +475,10 @@ header .wrap:first-child{flex-wrap:nowrap}@media(max-width:430px){body[data-stag
 .cos .gr.psa .nm{font-size:17px}.cos .gr .nm{width:auto}.cos .gr .pill{min-width:0;width:92px}
 .cos .gr:last-child{border-bottom:0}
 .cos .gsall{display:block;margin:0;padding-top:14px;border-top:1px solid var(--ln);width:100%;text-align:left;text-decoration:none}.cos .gsall span{text-decoration:underline;text-underline-offset:3px}
+
+.sc-tr{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.sc-fl{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}.sc-fl[hidden]{display:none}
+.sc-fl svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.sc-fl[aria-pressed="true"]{background:#ffd60a;color:#111}.sc-fl[aria-pressed="true"] svg{fill:currentColor}
 </style>
 <main><div class="wrap">
 <section class="box cardbox" aria-label="Card">
@@ -1043,8 +1047,7 @@ function results(){
   const ab=AIB[cur];$('#hint').textContent=ab&&ab.state==='busy'&&!sel&&!corners?'AI is checking the borders…':ab&&ab.state==='done'&&!sel&&!corners&&!zoom?(ab.moved?`AI corrected ${ab.moved} border${ab.moved>1?'s':''}. Drag a tab to adjust.`:'AI confirmed the borders. Drag a tab to adjust.'):corners?'':sel?'Fine-tune with − / +, or keep dragging.':zoom?'Tap the measurement again to zoom out.':'Drag a tab to move a line.';
   thumb('f',mf);thumb('b',mb);
   const G=CC.grade(mf,mb,{cardType:cfg.ctype});
-  $('#gl').innerHTML=G.map(g=>{const n=g.best?g.best.split(' '):['—'],cls=g.best==null?'':g.top?'t':g.bestIdx>=0&&g.bestIdx<=2?'m':'l';
-    return`<div class="gr${g.id==='psa'?' psa':''}"><div class="nm">${g.name}</div><div class="dt">Front <b>${esc(g.front??'add photo')}</b> · Back <b>${esc(g.back??'add photo')}</b>${g.withLeeway?`<br>${esc(g.withLeeway)} possible with leeway`:''}${g.borderlineUp?`<br><span class="tag">Borderline: ${esc(g.borderlineUp)} possible</span>`:g.borderlineDown?`<br><span class="tag">Borderline</span>`:''}</div><div class="pill ${cls}"><b>${esc(n[0])}</b><small>${esc(n.slice(1).join(' ')||' ')}</small></div></div>`}).join('');
+  lastG=G;companiesUI();
   verdict(G,mf,mb);if(savedId)syncSaved();mine();idUI();
   const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#chips','#dock','#under','#tbar'])$(q).style.display=hc?'':'none';
   $('#basis').textContent=hf&&hb?'':hf?'front only':hb?'back only':'';
@@ -1084,7 +1087,7 @@ function candidate(){const mf=S.f.r&&CC.measure(S.f.r,cfg.method),mb=S.b.r&&CC.m
   return{G,psa,tens,mf,mb,great:psa.top&&!!mb&&!!mf&&!low,good:(psa.top||tens.length>0||psa.bestIdx===1)&&!low}}
 function snapItem(status){const c=candidate();if(!c)return null;const{G,psa,mf,mb,tens}=c;
   return{id:Date.now(),status,card:S.ident||null,front:mf?CC.summary(S.f.r,mf):null,back:mb?CC.summary(S.b.r,mb):null,name:(nameNow||'').slice(0,80),date:new Date().toLocaleDateString(),
-    ratios:[mf&&`F ${pr(mf.pl)} · ${pr(mf.pt)}`,mb&&`B ${pr(mb.pl)} · ${pr(mb.pt)}`].filter(Boolean).join('  '),psa:psa.best.split(' ')[0],top:psa.top,tens,img:snap(),grades:G.map(g=>[g.name,g.best]),backChecked:!!mb,est:(estimate()||{}).psa??null}}
+    ratios:[mf&&`F ${pr(mf.pl)} · ${pr(mf.pt)}`,mb&&`B ${pr(mb.pl)} · ${pr(mb.pt)}`].filter(Boolean).join('  '),psa:psa.best.split(' ')[0],top:psa.top,tens,img:snap(),grades:(()=>{const e=estimate();return G.map(g=>{const r=e&&e.by[g.id];return[g.name,r?String(r.v):g.best]})})(),backChecked:!!mb,est:(estimate()||{}).psa??null}}
 function addCurrent(status){const L=store.get('mine',[]),it=snapItem(status);if(!it)return;const i=savedId?L.findIndex(c=>c.id===savedId):-1;
   if(i>=0){it.id=savedId;it.status=status==='saved'?(L[i].status||'saved'):status;it.actual=L[i].actual;L[i]=it}else{L.unshift(it);savedId=it.id}
   store.set('mine',L.slice(0,80));if(status==='toGrade'){flt='toGrade';store.set('flt',flt)}mine();say(status==='toGrade'?'Added to your To Grade list.':'Saved.')}
@@ -1155,9 +1158,19 @@ const num=b=>{const v=parseFloat(String(b||'').replace(',','.'));return isFinite
 function pqOf(side){const sd=S[side];if(!sd.r)return null;const key=JSON.stringify(sd.r.lines);if(sd.pq&&sd.pq.r===sd.r&&sd.pq.key===key)return sd.pq.v;let v=null;try{v=CC.photoQuality(sd.r)}catch(e){}sd.pq={r:sd.r,key,v};return v}
 // the whole estimate: centering (measured) + corners, edges, surface (whitening & defect checks), per grading company
 function estimate(){const c=candidate();if(!c)return null;const k=condition(),cent=num(c.psa.best),conds=[k.co,k.ed,k.su];
-  const psa=CC.overall([cent,...conds],false);
-  const others=c.G.filter(g=>g.id!=='psa'&&g.best&&['bgs','cgc','tag'].includes(g.id)).map(g=>({name:g.name,v:CC.overall([num(g.best),...conds],true)}));
-  return{c,k,cent,psa,others,checked:conds.filter(v=>v!=null).length}}
+  const by={};for(const g of c.G){const r=CC.companyGrade(g.id,num(g.best),conds);by[g.id]=r?{...r,label:coLabel(g,r)}:null}
+  const psa=by.psa?by.psa.v:null;
+  const others=c.G.filter(g=>['bgs','cgc','tag'].includes(g.id)&&by[g.id]).map(g=>({name:g.name,v:by[g.id].v}));
+  return{c,k,cent,psa,others,by,checked:conds.filter(v=>v!=null).length}}
+// the company's own name for a grade (e.g. BGS 9.5 Gem Mint, CGC 10 Pristine vs Gem Mint)
+function coLabel(g,r){if(g.id==='psa')return{num:String(r.v),name:PSANM[Math.floor(r.v)]||''};const rows=(CC.GRADERS.find(x=>x.id===g.id)||{g:[]}).g.filter(row=>parseFloat(row[0])===r.v);if(!rows.length)return r.v>=10&&g.id==='psa'?'Gem Mint':(PSANM[Math.floor(r.v)]&&g.id==='psa'?PSANM[Math.floor(r.v)]:'');
+  const plus=rows.find(row=>/\+/.test(row[0]));const pr=rows.find(row=>/pristine|ultramint/i.test(row[1]||''));const pick=(r.pristine&&(pr||plus))||rows.find(row=>row!==pr&&row!==plus)||rows[0];return{num:pick[0]&&r.pristine?pick[0]:String(r.v),name:pick[1]||''}}
+// company rows: the same overall grade as the top of the report, centering shown as the detail
+function companiesUI(){const e=estimate(),G=e?e.c.G:lastG;if(!G)return;
+  $('#gl').innerHTML=G.map(g=>{const r=e&&e.by[g.id],lb=r&&r.label,v=r?r.v:null,numS=lb&&typeof lb==='object'?lb.num:v!=null?String(v):'—',nm=lb&&typeof lb==='object'?lb.name:(lb||'');
+    const cls=v==null?'':v>=10?'t':v>=9?'m':'l',limit=e&&r&&num(g.best)!=null&&v<num(g.best);
+    return`<div class="gr"><div class="nm">${g.name}</div><div class="dt">Centering: front <b>${esc(g.front??'add photo')}</b> · back <b>${esc(g.back??'add photo')}</b>${limit?`<br>Overall held at ${esc(String(v))} by ${esc(weakest(e))}`:''}${g.borderlineUp?`<br><span class="tag">Centering borderline</span>`:''}</div><div class="pill ${cls}"><b>${esc(numS)}</b><small>${esc(nm||' ')}</small></div></div>`}).join('')}
+let lastG=null;
 function reportUI(){const e=estimate();$('#score').hidden=!e;if(!e)return;const{c,k,cent,psa}=e;
   const ring=$('#ring');ring.className='ring '+gcls(psa);$('#estG').textContent=psa??'–';$('#ringf').style.strokeDashoffset=176-176*Math.max(0,Math.min(1,((psa||0)-1)/9));
   const onlyCent=e.checked===0;$('#estK').textContent=onlyCent?'Centering grade':'Estimated grade';$('#estT').textContent=psa?PSANM[psa]||'':'';
@@ -1178,7 +1191,7 @@ function reportUI(){const e=estimate();$('#score').hidden=!e;if(!e)return;const{
   // photo quality
   const pq=['f','b'].map(sd=>[sd,pqOf(sd)]).filter(x=>x[1]),iss=pq.flatMap(([sd,q])=>q.issues.map(i=>`${sideN(sd)}: ${i.t.toLowerCase()} · ${i.tip.toLowerCase()}`));
   const el=$('#pq');el.className='pq'+(iss.length?' w':'');el.innerHTML=iss.length?`<i></i>${esc(iss[0])}`:'';
-  priceUI(e);thumb('f',c.mf);thumb('b',c.mb);if(stage===3)logSync();
+  priceUI(e);thumb('f',c.mf);thumb('b',c.mb);companiesUI();if(stage===3)logSync();
   const n=0;$('#dlg').innerHTML=n?`${['co','ed','su'].map(k=>`<span><span class="dic">${DICON[k]}</span>${{co:'Corner',ed:'Edge',su:'Surface'}[k]}</span>`).join('')}<span>· tap a mark to zoom</span>`:''}
 function weakest(e){const n={c:'centering',co:'corners',ed:'edges',su:'surface'},v={c:e.cent,co:e.k.co,ed:e.k.ed,su:e.k.su};let w=null;for(const x in v)if(v[x]!=null&&(w==null||v[x]<v[w]))w=x;return n[w]||'centering'}
 function candUI(){reportUI()}
@@ -1473,9 +1486,12 @@ async function openScanner(){try{if(window.DeviceOrientationEvent&&typeof Device
 async function scStart(){$('#screv').hidden=true;SCN.ok=0;SCN.prev=null;
   if(!SCN.stream){try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('none');
       SCN.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false});
-      const v=$('#scv');v.srcObject=SCN.stream;await v.play().catch(()=>{});$('#scnocam').hidden=true}
+      const v=$('#scv');v.srcObject=SCN.stream;await v.play().catch(()=>{});$('#scnocam').hidden=true;scTorchUI()}
     catch(e){$('#scnocam').hidden=false;$('#scnot').textContent=e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow it in your browser settings, or use your phone’s camera instead.':'The live camera isn’t available here. Use your phone’s camera instead: the same checks run on the photo.';return}}
   clearTimeout(SCN.timer);SCN.timer=setTimeout(scTick,300)}
+function scTrack(){return SCN.stream&&SCN.stream.getVideoTracks()[0]}
+function scTorchUI(){const t=scTrack();let ok=false;try{ok=!!(t&&t.getCapabilities&&t.getCapabilities().torch)}catch(e){}$('#scfl').hidden=!ok;if(ok&&SCN.torch)scTorch(true)}
+async function scTorch(on){const t=scTrack();if(!t)return;try{await t.applyConstraints({advanced:[{torch:on}]});SCN.torch=on;$('#scfl').setAttribute('aria-pressed',on)}catch(e){$('#scfl').hidden=true}}
 function scStop(){clearTimeout(SCN.timer);if(SCN.stream){SCN.stream.getTracks().forEach(t=>t.stop());SCN.stream=null}$('#scv').srcObject=null}
 function closeScanner(){scStop();$('#scan').hidden=true;$('#scan').classList.remove('found','level');lockPage(false);removeEventListener('deviceorientation',onOri)}
 // the frame's rectangle in video pixels (the video fills the view, cropped like object-fit: cover)
@@ -1483,7 +1499,7 @@ function scFrameRect(pad){const v=$('#scv'),vw=v.videoWidth,vh=v.videoHeight;if(
   let x=(F.left-R.left-ox)/k,y=(F.top-R.top-oy)/k,w=F.width/k,h=F.height/k;x-=w*pad;y-=h*pad;w*=1+2*pad;h*=1+2*pad;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);return{x,y,w,h}}
 function scTick(){if($('#scan').hidden||!$('#screv').hidden||!SCN.stream)return;const v=$('#scv'),fr=scFrameRect(.15);let found=false,steady=false;
   if(fr&&v.readyState>=2){const H=300,W=Math.round(H*fr.w/fr.h),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,fr.x,fr.y,fr.w,fr.h,0,0,W,H);const D=x.getImageData(0,0,W,H);
-    try{const f=CC.findCard(D,CC.SIZES[cfg.size]||CC.SIZES.std);if(f&&f.c&&f.c.length===4&&(f.support==null||f.support>=.45)&&!f.tight){let a=0;for(let i=0;i<4;i++){const p=f.c[i],q=f.c[(i+1)%4];a+=p.x*q.y-q.x*p.y}a=Math.abs(a)/2/(W*H);found=a>.3&&a<.97}}catch(e){}
+    try{const f=CC.findCard(D,CC.SIZES[cfg.size]||CC.SIZES.std);if(f&&f.c&&f.c.length===4&&(f.support==null||f.support>=.35)&&!f.tight){let a=0;for(let i=0;i<4;i++){const p=f.c[i],q=f.c[(i+1)%4];a+=p.x*q.y-q.x*p.y}a=Math.abs(a)/2/(W*H);found=a>.3&&a<.97}}catch(e){}
     const g=new Float32Array(192);for(let j=0;j<16;j++)for(let i=0;i<12;i++){const k=((j*H/16|0)*W+(i*W/12|0))*4;g[j*12+i]=D.data[k]+D.data[k+1]+D.data[k+2]}
     if(SCN.prev){let d=0;for(let i=0;i<192;i++)d+=Math.abs(g[i]-SCN.prev[i]);steady=d/192<18}SCN.prev=g}
   const lv=scLevel(),flat=lv!==false;$('#scan').classList.toggle('found',found);$('#scan').classList.toggle('level',lv===true);
@@ -1496,12 +1512,12 @@ async function scReview(blob){if(!blob)return;SCN.cur=blob;const rv=$('#screv');
   let r=null,q=null,bs=null;try{const im=await blobImg(blob),{D}=smallData(im,1400);r=CC.analyze(D,{size:cfg.size});q=CC.photoQuality(r);bs=CC.backScore(r)}catch(e){}
   const iss=k=>q&&q.issues.find(i=>i.k===k),f=SCN.step==='f',block=[],soft=[];
   // must retake: no card, wrong side, very blurry or far too little detail
-  if(!r||!(r.support==null||r.support>=.45)||r.tight)block.push('the card’s edges aren’t clear. Use a plain background');
+  if(!r||r.tight)block.push('no card was found in the photo. Fit the card inside the frame');
   if(bs&&(f?bs.back:bs.front))block.push(f?'this is the back of the card. Turn it over':'this is the front of the card. Turn it over');
-  if(q&&q.edgeMm!=null&&q.edgeMm>.8)block.push('the photo is blurry. Hold still');
-  if(q&&q.ppm<6)block.push('the card is too small. Move closer');
+  if(q&&q.edgeMm!=null&&q.edgeMm>1.2)block.push('the photo is too blurry to measure. Hold still');
+  if(q&&q.ppm<4)block.push('the card is too small to measure. Move closer');
   // usable, could be better
-  if(!block.length){if(iss('blur'))soft.push('slightly blurry');if(iss('glare'))soft.push('glare on the card');if(iss('angle'))soft.push('taken at an angle');if(iss('res'))soft.push('a bit far away')}
+  if(!block.length){if(r&&r.support!=null&&r.support<.45)soft.push('the card’s edges are a little unclear');if(iss('blur'))soft.push('slightly blurry');if(iss('glare'))soft.push('glare on the card');if(iss('angle'))soft.push('taken at an angle');if(iss('res'))soft.push('a bit far away')}
   const st=block.length?'bad':soft.length?'meh':'good';
   $('#srt').textContent=st==='bad'?'Retake needed':st==='meh'?'Scan could be better':'Scan completed 👌';$('#srs').textContent=st==='good'?'Please confirm it or retake':st==='meh'?'You can still use it':'';
   $('#scchk').className='sc-verdict '+st;
@@ -1509,7 +1525,7 @@ async function scReview(blob){if(!blob)return;SCN.cur=blob;const rv=$('#screv');
   $('#scok').hidden=st==='bad';$('#scok').classList.toggle('warn',st==='meh');$('#scre').classList.toggle('prim',st!=='good');$('#scok').textContent=st==='meh'?'Use it anyway':'Confirm scan'}
 async function scConfirm(){SCN.blobs[SCN.step]=SCN.cur;if(SCN.step==='f'){SCN.step='b';scStepUI();scStart();return}scFinish()}
 async function scFinish(){const B=SCN.blobs;closeScanner();if(!B.f&&!B.b)return;newCard();await loadBlob(B.f||B.b,'f',{keep:true});if(B.f&&B.b)await loadBlob(B.b,'b',{keep:true});fixSides();setSide(S.f.src?'f':'b');setStage(2)}
-$('#escan').onclick=openScanner;$('#scx').onclick=closeScanner;$('#scshot').onclick=scShoot;$('#scre').onclick=()=>scStart();$('#scok').onclick=scConfirm;$('#scskip').onclick=scFinish;
+$('#escan').onclick=openScanner;$('#scfl').onclick=()=>scTorch(!SCN.torch);$('#scx').onclick=closeScanner;$('#scshot').onclick=scShoot;$('#scre').onclick=()=>scStart();$('#scok').onclick=scConfirm;$('#scskip').onclick=scFinish;
 $('#scopen').onclick=()=>$('#scfile').click();$('#scfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scReview(f)};
 // ================= grading log: every graded card, with its photos, on this device =================
 const LDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('cc-log',1);r.onupgradeneeded=()=>r.result.createObjectStore('log',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},

@@ -818,6 +818,24 @@
       return { id: gr.id, name: gr.name, front: label(gr, fi), back: label(gr, bi), best: label(gr, cap), bestIdx: cap, top: cap === 0, withLeeway: fl < fi && fl >= 0 ? label(gr, fl) : null, borderlineUp: capBest !== cap && capBest >= 0 ? label(gr, capBest) : null, borderlineDown: capWorst !== cap ? label(gr, capWorst) : null, limitedBy: fi === -2 || bi === -2 ? null : (fi >= bi ? 'front' : 'back') };
     });
   }
+
+  // ---------- overall grade per company: centering (from that company's own limits) + corners, edges, surface ----------
+  // PSA and SGC give one grade with no subgrades: the weakest area caps it, a second weak area takes it lower.
+  // BGS, CGC, TAG and ACE score subgrades: the overall is the average to the nearest half grade, never more than one
+  // grade above the lowest subgrade; top tiers need every area at 10 (BGS Pristine: three 10s and a 9.5 at worst).
+  function companyGrade(id, cent, subs) {
+    const c = subs.filter(v => v != null), all = cent == null ? c : [cent, ...c];
+    if (!all.length) return null;
+    const lo = Math.min(...all), avg = all.reduce((a, b) => a + b, 0) / all.length, allTen = all.every(v => v >= 10);
+    if (id === 'psa') return { v: overall(all, false), pristine: false };
+    if (id === 'sgc' || id === 'edge') return { v: overall(all, true), pristine: allTen };
+    if (id === 'ace') { const v = Math.max(1, Math.min(Math.floor(avg + 1e-9), Math.floor(lo) + 1, allTen ? 10 : 9)); return { v, pristine: allTen } }
+    // bgs, cgc, tag
+    const tens = all.filter(v => v >= 10).length;
+    if (id === 'bgs' && lo >= 9.5 && tens >= Math.min(3, all.length)) return { v: 10, pristine: true }; // BGS Pristine: three 10s and a 9.5 at worst
+    let v = Math.min(Math.round(avg * 2 - 1e-9) / 2, lo + 1); if (v >= 10 && !allTen) v = 9.5; if (lo < 9 && v > 9) v = 9;
+    return { v: Math.max(1, v), pristine: allTen };
+  }
   // grade boundaries along one axis for a grader (for drawing gauges): [{grade, max}] front or back
   function zones(id, side = 'f', ct = 'tcg') {
     const gr = GRADERS.find(g => g.id === id); if (!gr) return [];
@@ -882,6 +900,6 @@
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { hueCandidates, version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening, photoQuality, subgrade, overall };
+  const api = { hueCandidates, companyGrade, version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening, photoQuality, subgrade, overall };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);
