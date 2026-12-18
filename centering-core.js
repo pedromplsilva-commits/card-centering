@@ -138,6 +138,40 @@
       for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.max(0, Math.min(255, C[i * 3 + c] * g)); data[i * 4 + 3] = 255 }
     return { img: { width: w, height: h, data }, sc };
   }
+  // Deep black-and-white maps: what is not background turns white, the rest black. The background is learned from the photo's
+  // outer frame; a second map splits light from dark. Card-shaped white regions become candidate outlines.
+  function bwCandidates(D, size) {
+    const W = D.width, H = D.height, sc = Math.min(1, 640 / Math.max(W, H)), w = Math.round(W * sc), h = Math.round(H * sc), n = w * h, P = new Float32Array(n * 3), out = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = samp(D, (x + .5) / sc - .5, (y + .5) / sc - .5), i = (y * w + x) * 3; P[i] = p[0]; P[i + 1] = p[1]; P[i + 2] = p[2] }
+    const fr = []; const m = Math.max(2, Math.round(Math.min(w, h) * .04)); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < m || y < m || x >= w - m || y >= h - m) fr.push(y * w + x);
+    const bg = [0, 1, 2].map(c => { const v = fr.map(i => P[i * 3 + c]).sort((a, b) => a - b); return v[v.length >> 1] });
+    const maps = [], dmap = new Float32Array(n), lmap = new Float32Array(n);
+    for (let i = 0; i < n; i++) { dmap[i] = Math.hypot(P[i * 3] - bg[0], P[i * 3 + 1] - bg[1], P[i * 3 + 2] - bg[2]); lmap[i] = .299 * P[i * 3] + .587 * P[i * 3 + 1] + .114 * P[i * 3 + 2] }
+    const otsu = A => { const hist = new Float64Array(256); let mx = 1; for (let i = 0; i < n; i++) mx = Math.max(mx, A[i]); for (let i = 0; i < n; i++) hist[Math.min(255, A[i] / mx * 255 | 0)]++;
+      let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t]; let sB = 0, wB = 0, best = 0, th = 128; for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; th = t } } return th / 255 * mx };
+    const td = otsu(dmap), M1 = new Uint8Array(n); for (let i = 0; i < n; i++) M1[i] = dmap[i] > td ? 1 : 0; maps.push(M1);
+    const tl = otsu(lmap), bgl = .299 * bg[0] + .587 * bg[1] + .114 * bg[2], M2 = new Uint8Array(n); for (let i = 0; i < n; i++) M2[i] = (bgl < tl ? lmap[i] > tl : lmap[i] < tl) ? 1 : 0; maps.push(M2);
+    for (const M0 of maps) {
+      // clean up: close small gaps, fill holes, then split into regions
+      const dil = (A, r) => { const B = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (A[y * w + x]) for (let dy = -r; dy <= r; dy++) { const Y = y + dy; if (Y < 0 || Y >= h) continue; for (let dx = -r; dx <= r; dx++) { const X = x + dx; if (X >= 0 && X < w) B[Y * w + X] = 1 } } return B };
+      const inv = A => { const B = new Uint8Array(n); for (let i = 0; i < n; i++) B[i] = A[i] ? 0 : 1; return B };
+      const M = inv(dil(inv(dil(M0, 2)), 2)), reach = new Uint8Array(n), st = [];
+      for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+      while (st.length) { const i = st.pop(); if (reach[i] || M[i]) continue; reach[i] = 1; const x = i % w, y = (i / w) | 0; if (x > 0) st.push(i - 1); if (x < w - 1) st.push(i + 1); if (y > 0) st.push(i - w); if (y < h - 1) st.push(i + w) }
+      const lab = new Int32Array(n).fill(-1);
+      for (let i0 = 0; i0 < n; i0++) { if (reach[i0] || lab[i0] >= 0) continue; const pts = [], q = [i0]; lab[i0] = 1;
+        while (q.length) { const i = q.pop(); pts.push(i); const x = i % w, y = (i / w) | 0; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && !reach[j] && lab[j] < 0) { lab[j] = 1; q.push(j) } }
+        if (pts.length < n * .05 || pts.length > n * .95) continue;
+        let mx = 0, my = 0; for (const i of pts) { mx += i % w; my += (i / w) | 0 } mx /= pts.length; my /= pts.length; let sxx = 0, syy = 0, sxy = 0;
+        for (const i of pts) { const dx = i % w - mx, dy = ((i / w) | 0) - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy }
+        const th = .5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th), best = [null, null, null, null], bv = [-1e9, -1e9, -1e9, -1e9];
+        for (const i of pts) { const x = i % w, y = (i / w) | 0, a = (x - mx) * ux + (y - my) * uy, b = -(x - mx) * uy + (y - my) * ux, v = [a + b, a - b, -a - b, -a + b]; for (let k = 0; k < 4; k++) if (v[k] > bv[k]) { bv[k] = v[k]; best[k] = { x, y } } }
+        if (best.some(p => !p)) continue; const C = best.map(p => ({ x: (p.x + .5) / sc - .5, y: (p.y + .5) / sc - .5 })), cc = C.reduce((s, p) => ({ x: s.x + p.x / 4, y: s.y + p.y / 4 }), { x: 0, y: 0 });
+        C.sort((a, b) => Math.atan2(a.y - cc.y, a.x - cc.x) - Math.atan2(b.y - cc.y, b.x - cc.x)); let k0 = 0, sm = 1e18; for (let k = 0; k < 4; k++) { const v = C[k].x + C[k].y; if (v < sm) { sm = v; k0 = k } }
+        // rounded corners make the extreme points sit a little inside the true corner: fit straight sides instead
+        const Q = [0, 1, 2, 3].map(k => C[(k0 + k) % 4]); out.push(Q) } }
+    return out;
+  }
   // every outline the finders can propose, on the photo and on its high-contrast version
   const quadArea = Q => { let a = 0; for (let k = 0; k < 4; k++) { const p = Q[k], q = Q[(k + 1) % 4]; a += p.x * q.y - q.x * p.y } return Math.abs(a) / 2 };
   function pickClean(D, size, f0) {
@@ -146,6 +180,7 @@
     const { img, sc } = contrastImage(D), up = q => ({ x: (q.x + .5) / sc - .5, y: (q.y + .5) / sc - .5 });
     try { const e = findCardEdges(img, size); if (e && e.c) add(e.c.map(up), 'contrast-edges'); if (e && e.all) for (const x of e.all.slice().sort((a, b) => b.ms * b.area - a.ms * a.area).slice(0, 5)) add(x.P.map(up), 'contrast-cand') } catch (er) {}
     try { const b = findCardBlob(img, size, {}); if (b && b.c && !b.tight) add(b.c.map(up), 'contrast-blob') } catch (er) {}
+    try { for (const Q of bwCandidates(D, size)) { add(Q, 'bw'); try { add(refineCorners(D, Q, Math.max(3, Math.round(dist(Q[0], Q[1]) / size[0] * 2))), 'bw-refined') } catch (e2) {} } } catch (er) {}
     let best = null, base = null;
     for (const q of cands) { const Q = q.c, sl = [0, 1, 2, 3].map(k => dist(Q[k], Q[(k + 1) % 4])), sh = Math.min(sl[0] + sl[2], sl[1] + sl[3]) / Math.max(sl[0] + sl[2], sl[1] + sl[3]); if (Math.abs(sh - ca) > .08) continue;
       const ch = chaseBorder(D, Q, size); if (!ch) { if (q.src === 'base') base = { ...q, sc: 0 }; continue }
@@ -168,8 +203,8 @@
     if (!opt.noContrast) try { f = pickClean(D, size, f) } catch (e) {}
     if (f.tight || !f.c) return f;
     let ch = null; try { ch = chaseBorder(D, f.c, size) } catch (e) {}
-    if (ch && ch.support >= .45) { const C = refineCorners(D, ch.c, Math.max(2, Math.round(dist(ch.c[0], ch.c[1]) / size[0] * .5))); return { ...f, c: C, chased: ch.fam } }
-    return f;
+    if (ch && ch.support >= .45) { const C = refineCorners(D, ch.c, Math.max(2, Math.round(dist(ch.c[0], ch.c[1]) / size[0] * .5))); return { ...f, c: C, chased: ch.fam, support: ch.support } }
+    return { ...f, support: ch ? ch.support : 0 };
   }
   function findCardRaw(D, size, opt = {}) {
     let a = findCardBlob(D, size, opt);
@@ -439,7 +474,7 @@
         C = C0.map((p, i) => i === k ? q : p); }
       f = { c: C, tight: false }; }
     const corners = opts.corners ? f.c : orientPortrait(f.c);
-    const r = Object.assign({ version: 2, size, corners, tight: f.tight, hint: f.hint || null, guess: f.guess || null, slab: null, src: { width: D.width, height: D.height } }, rectify(D, corners, size));
+    const r = Object.assign({ version: 2, size, corners, tight: f.tight, hint: f.hint || null, guess: f.guess || null, support: f.support == null ? null : f.support, slab: null, src: { width: D.width, height: D.height } }, rectify(D, corners, size));
     if (f.tight) r.warn.unshift('Treated the whole photo as the card (looks like a cropped scan).');
     if (f.slab) r.slab = f.slab;
     detectLines(r);
