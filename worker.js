@@ -42,6 +42,8 @@ export default {
       new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    // public health check (no API calls, no secrets): open /ping in a browser to see what this worker can do
+    if (new URL(req.url).pathname === '/ping') return new Response(JSON.stringify({ ok: true, version: '2026-12-18', prices: true, gradedKey: !!env.POKEINVEST_KEY, ai: !!(env.GEMINI_API_KEY || env.ANTHROPIC_API_KEY), allowedOrigin: allowed }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     // Only your own page may use the proxy, so others can't spend your API credit from a browser.
     if (origin !== allowed) return json({ error: 'origin not allowed' }, 403);
 
