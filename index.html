@@ -257,7 +257,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .val .vh{display:flex;align-items:center;justify-content:space-between;gap:10px}.val .vh b{font-size:15px}
 .vtag{font-size:12px;font-weight:800;border-radius:99px;padding:4px 10px;background:var(--card);color:var(--mut);white-space:nowrap}.vtag.go{background:var(--ok);color:#fff}.vtag.mb{background:var(--midb);color:var(--mid)}
 .vrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.vrow div{background:var(--card);border-radius:12px;padding:9px 10px;line-height:1.2}.vrow div.hl{box-shadow:inset 0 0 0 2px var(--ink)}
+.vrow.two{grid-template-columns:repeat(2,minmax(0,1fr))}.vrow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vrow div{background:var(--card);border-radius:12px;padding:9px 10px;line-height:1.2}.vrow div.hl{box-shadow:inset 0 0 0 2px var(--ink)}
 .vrow small{display:block;font-size:11px;font-weight:700;color:var(--mut)}.vrow b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .val p{margin:10px 0 0;font-size:12px;color:var(--mut);line-height:1.4}.val a{color:inherit}
 .ract{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 18px 0}
@@ -1297,9 +1297,9 @@ function priceUI(e){const el=$('#val');if(priceKey()!==PR.key)setTimeout(loadPri
     line=gain>0?`At PSA ${est}, about ${f(gain)} more than selling raw, after ${f(fee)} grading cost.`:`At PSA ${est}, grading costs more than it adds (${f(fee)} per card).`}
   else if(raw!=null)line=G.length?`No recent PSA ${est} sales to compare.`:'Graded prices aren’t available for this card yet.';
   const src=[v.raw&&(v.raw.eur!=null?(v.raw.cardmarketUrl?`<a href="${esc(v.raw.cardmarketUrl)}" target="_blank" rel="noopener">Cardmarket</a>`:'Cardmarket'):'TCGplayer')+(v.raw&&v.raw.src==='TCGdex'?' via TCGdex':''),G.length?'<a href="https://www.pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a> (sold prices)':''].filter(Boolean).join(' · ');
-  PR.line=[raw!=null&&`Raw ${f(raw)}`,p9&&`PSA 9 ${f(p9.v)}`,p10&&`PSA 10 ${f(p10.v)}`].filter(Boolean).join('  ·  ');
+  PR.line=[raw!=null&&`Raw ${f(raw)}`,est!=null&&est<10&&at&&`PSA ${est} ${f(at.v)}`,p10&&`PSA 10 ${f(p10.v)}`].filter(Boolean).join('  ·  ');
   el.hidden=false;el.innerHTML=`<div class="vh"><b>Value</b>${tag?`<span class="vtag ${cls}">${tag}</span>`:''}</div>
-    <div class="vrow"><div><small>Raw</small><b>${f(raw)}</b></div><div class="${est===9?'hl':''}"><small>PSA 9</small><b>${f(p9&&p9.v)}</b></div><div class="${est>=10?'hl':''}"><small>PSA 10</small><b>${f(p10&&p10.v)}</b></div></div>
+    <div class="vrow${est>=10?' two':''}"><div><small>Raw</small><b>${f(raw)}</b></div>${est!=null&&est<10?`<div class="hl"><small>PSA ${est} · your grade</small><b>${f(at&&at.v)}</b></div>`:''}<div class="${est>=10?'hl':''}"><small>PSA 10${est>=10?' · your grade':''}</small><b>${f(p10&&p10.v)}</b></div></div>
     ${line?`<p>${line}</p>`:''}<p>${src}</p>`}
 // ---------- shareable report image ----------
 async function shareReport(){const e=estimate();if(!e)return;const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
