@@ -172,6 +172,68 @@
         const Q = [0, 1, 2, 3].map(k => C[(k0 + k) % 4]); out.push(Q) } }
     return out;
   }
+
+  // ---------- colour candidates: a card's own border colour traced as a mask (blue on backs, yellow or gold on fronts) ----------
+  // each side's outermost mask pixels are fitted with a straight line (trimmed, so bag edges or artwork bumps drop out)
+  function hueCandidates(D, size) {
+    let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const W = D.width, H = D.height, k = Math.min(1, 480 / Math.max(W, H)), w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k)), d = D.data, out = [];
+    const hsv = new Float32Array(w * h * 3);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (Math.min(H - 1, Math.round((y + .5) / k)) * W + Math.min(W - 1, Math.round((x + .5) / k))) * 4, r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
+      let hh = 0; if (c > 1e-6) hh = mx === r ? ((g - b) / c + 6) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4; const o = (y * w + x) * 3; hsv[o] = hh * 60; hsv[o + 1] = mx ? c / mx : 0; hsv[o + 2] = mx }
+    const fit = (pts, outer) => { // x = a*t + b: the line most extreme points agree with (RANSAC); ties go to the outer line
+      if (pts.length < 8) return null; let best = null; const n = pts.length, tol = 1.6;
+      for (let i = 0; i < 400; i++) { const p = pts[(rnd() * n) | 0], q = pts[(rnd() * n) | 0]; if (Math.abs(q[0] - p[0]) < n * .25) continue; const a = (q[1] - p[1]) / (q[0] - p[0]); if (Math.abs(a) > .12) continue; const b = p[1] - a * p[0];
+        let inl = 0, sum = 0; for (const [t, v] of pts) if (Math.abs(v - (a * t + b)) <= tol) inl++; else if (outer * (v - (a * t + b)) > 0) sum++;
+        const sc = inl - sum * .5; if (!best || sc > best.sc) best = { a, b, sc, inl } }
+      if (!best || best.inl < n * .35) return null;
+      // refine on the inliers
+      const P = pts.filter(([t, v]) => Math.abs(v - (best.a * t + best.b)) <= tol); let st = 0, sv = 0, stt = 0, stv = 0; for (const [t, v] of P) { st += t; sv += v; stt += t * t; stv += t * v } const m = P.length, den = m * stt - st * st; if (!den) return best;
+      const a2 = (m * stv - st * sv) / den; return { a: a2, b: (sv - a2 * st) / m } };
+    // colour tests by channel differences, so muted or dim borders (a navy back in shade, worn gold) still count, and grey or brown mats don't
+    const px = new Uint8Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (Math.min(H - 1, Math.round((y + .5) / k)) * W + Math.min(W - 1, Math.round((x + .5) / k))) * 4, o = (y * w + x) * 3; px[o] = d[i]; px[o + 1] = d[i + 1]; px[o + 2] = d[i + 2] }
+    const masks = [(r, g, b) => b - r > 10 && b - g > 4 && b > 30, (r, g, b) => (r + g) / 2 - b > 38 && r > 90 && g > 70];
+    const level = [(r, g, b) => b - Math.max(r, g), (r, g, b) => (r + g) / 2 - b];
+    for (let mi = 0; mi < 2; mi++) { const inHue = masks[mi], lv = level[mi];
+      const M = new Uint8Array(w * h); let cnt = 0; for (let i = 0; i < w * h; i++) { if (inHue(px[i * 3], px[i * 3 + 1], px[i * 3 + 2])) { M[i] = 1; cnt++ } }
+      if (cnt < w * h * .03 || cnt > w * h * .7) continue;
+      const on = (x, y) => M[y * w + x] && (x + 1 < w && M[y * w + x + 1] || x > 0 && M[y * w + x - 1]) && (y + 1 < h && M[(y + 1) * w + x] || y > 0 && M[(y - 1) * w + x]);
+      const rows = [], cols = []; for (let y = 0; y < h; y++) { let a = -1, b = -1; for (let x = 0; x < w; x++) if (on(x, y)) { if (a < 0) a = x; b = x } if (a >= 0 && b - a > w * .2) rows.push([y, a, b]) }
+      for (let x = 0; x < w; x++) { let a = -1, b = -1; for (let y = 0; y < h; y++) if (on(x, y)) { if (a < 0) a = y; b = y } if (a >= 0 && b - a > h * .2) cols.push([x, a, b]) }
+      if (rows.length < h * .2 || cols.length < w * .2) continue;
+      const mid = (A, f0, f1) => A.slice(Math.floor(A.length * f0), Math.ceil(A.length * f1));
+      const R = mid(rows, .08, .92), Cc = mid(cols, .08, .92);
+      const L = fit(R.map(r => [r[0], r[1]]), -1), Rt = fit(R.map(r => [r[0], r[2]]), 1), T = fit(Cc.map(c => [c[0], c[1]]), -1), B = fit(Cc.map(c => [c[0], c[2]]), 1);
+      if (!L || !Rt || !T || !B) continue;
+      // x = aL*y + bL ; y = aT*x + bT  → corner
+      const X = (v, hz) => { const y = (hz.a * v.b + hz.b) / (1 - hz.a * v.a); return { x: (v.a * y + v.b + .5) / k - .5, y: (y + .5) / k - .5 } };
+      const Q = [X(L, T), X(Rt, T), X(Rt, B), X(L, B)]; if (!Q.every(p => isFinite(p.x) && isFinite(p.y))) continue;
+      // ring score: along each side, the colour just inside and none just outside
+      const q = Q.map(p => ({ x: (p.x + .5) * k - .5, y: (p.y + .5) * k - .5 })), cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4, at = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < w && y < h ? M[y * w + x] : 0 };
+      let good = 0, tot = 0; for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e + 1) % 4]; for (let j = 1; j < 30; j++) { const t = j / 30, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, dx = cx - x, dy = cy - y, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+        const inn = at(x + ux * 2, y + uy * 2) || at(x + ux * 3, y + uy * 3), outs = !at(x - ux * 2, y - uy * 2) && !at(x - ux * 3, y - uy * 3); tot++; if (inn && outs) good++ } }
+      Q.score = good / tot;
+      // full-resolution snap: each side moves to the sharpest drop in the border colour within ±1.5 mm
+      try { const ppm = dist(Q[0], Q[1]) / size[0], R = Math.max(4, Math.round(1.5 * ppm)), cxF = (Q[0].x + Q[1].x + Q[2].x + Q[3].x) / 4, cyF = (Q[0].y + Q[1].y + Q[2].y + Q[3].y) / 4;
+        const val = (x, y) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return -255; const i = (y * W + x) * 4; return lv(d[i], d[i + 1], d[i + 2]) };
+        const lines = []; for (let e = 0; e < 4; e++) { const a = Q[e], b = Q[(e + 1) % 4], pts = [];
+          for (let j = 2; j < 38; j++) { const t = j / 40, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, dx = cxF - x, dy = cyF - y, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+            let bo = 0, bg = -1e9; for (let o = -R; o <= R; o++) { let gi = 0, go = 0; for (let m = 1; m <= 3; m++) { gi += val(x + ux * (o + m), y + uy * (o + m)); go += val(x - ux * (m - o), y - uy * (m - o)) } const g = gi - go; if (g > bg) { bg = g; bo = o } }
+            if (bg > 14) pts.push({ x: x + ux * bo, y: y + uy * bo }) }
+          if (pts.length < 12) { lines.push(null); continue }
+          // robust line through the snapped points (median of pairwise directions, then median offset)
+          const ex = b.x - a.x, ey = b.y - a.y, el = Math.hypot(ex, ey), tx = ex / el, ty = ey / el, nx = -ty, ny = tx;
+          const pr = pts.map(p => ({ s: (p.x - a.x) * tx + (p.y - a.y) * ty, n: (p.x - a.x) * nx + (p.y - a.y) * ny })), sl = [];
+          for (let i = 0; i < pr.length; i++) for (let j = i + 4; j < pr.length; j += 3) sl.push((pr[j].n - pr[i].n) / ((pr[j].s - pr[i].s) || 1));
+          sl.sort((u, v) => u - v); const m1 = sl[sl.length >> 1] || 0, off = pr.map(p => p.n - m1 * p.s).sort((u, v) => u - v)[pr.length >> 1];
+          lines.push({ p: { x: a.x + nx * off, y: a.y + ny * off }, d: { x: tx + nx * m1, y: ty + ny * m1 } }) }
+        if (lines.every(Boolean)) { const I = (l1, l2) => { const den = l1.d.x * l2.d.y - l1.d.y * l2.d.x; if (Math.abs(den) < 1e-9) return null; const t = ((l2.p.x - l1.p.x) * l2.d.y - (l2.p.y - l1.p.y) * l2.d.x) / den; return { x: l1.p.x + l1.d.x * t, y: l1.p.y + l1.d.y * t } };
+          const S2 = [I(lines[3], lines[0]), I(lines[0], lines[1]), I(lines[1], lines[2]), I(lines[2], lines[3])];
+          if (S2.every(p => p && isFinite(p.x)) && S2.every((p, i) => dist(p, Q[i]) < 3 * ppm)) { S2.score = Q.score; out.push(S2); continue } } } catch (er) {}
+      out.push(Q);
+    }
+    return out;
+  }
   // every outline the finders can propose, on the photo and on its high-contrast version
   const quadArea = Q => { let a = 0; for (let k = 0; k < 4; k++) { const p = Q[k], q = Q[(k + 1) % 4]; a += p.x * q.y - q.x * p.y } return Math.abs(a) / 2 };
   function pickClean(D, size, f0) {
@@ -180,6 +242,7 @@
     const { img, sc } = contrastImage(D), up = q => ({ x: (q.x + .5) / sc - .5, y: (q.y + .5) / sc - .5 });
     try { const e = findCardEdges(img, size); if (e && e.c) add(e.c.map(up), 'contrast-edges'); if (e && e.all) for (const x of e.all.slice().sort((a, b) => b.ms * b.area - a.ms * a.area).slice(0, 5)) add(x.P.map(up), 'contrast-cand') } catch (er) {}
     try { const b = findCardBlob(img, size, {}); if (b && b.c && !b.tight) add(b.c.map(up), 'contrast-blob') } catch (er) {}
+    let hueBest = null; try { for (const Q of hueCandidates(D, size)) { add(Q, 'hue'); if (Q.score >= .72 && (!hueBest || Q.score > hueBest.score)) hueBest = Q; try { add(refineCorners(D, Q, Math.max(3, Math.round(dist(Q[0], Q[1]) / size[0] * 2))), 'hue-refined') } catch (e2) {} } } catch (er) {}
     try { for (const Q of bwCandidates(D, size)) { add(Q, 'bw'); try { add(refineCorners(D, Q, Math.max(3, Math.round(dist(Q[0], Q[1]) / size[0] * 2))), 'bw-refined') } catch (e2) {} } } catch (er) {}
     let best = null, base = null;
     for (const q of cands) { const Q = q.c, sl = [0, 1, 2, 3].map(k => dist(Q[k], Q[(k + 1) % 4])), sh = Math.min(sl[0] + sl[2], sl[1] + sl[3]) / Math.max(sl[0] + sl[2], sl[1] + sl[3]); if (Math.abs(sh - ca) > .08) continue;
@@ -187,6 +250,9 @@
       const sc2 = ch.support * Math.exp(-ch.disp / 2.5) * Math.exp(-Math.pow((sh - ca) / .05, 2)), it = { ...q, ch, sc: sc2 };
       if (q.src === 'base') base = it; if (!best || sc2 > best.sc) best = it }
     if (best && best.src !== 'base' && (base ? best.ch.support >= .5 : best.ch.support >= .5 && quadArea(best.c) / (D.width * D.height) >= .45) && (!base || best.sc > base.sc * 1.3 + .05)) return { c: best.c, tight: false, by: best.src, slab: null };
+    // a clean colour ring wins when nothing else could be confirmed (dark or muted borders the chase can't read)
+    if (hueBest && (!base || !base.ch || base.ch.support < .45) && !(best && best.src !== 'base' && best.ch.support >= .5)) { const sl = [0, 1, 2, 3].map(k => dist(hueBest[k], hueBest[(k + 1) % 4])), sh = Math.min(sl[0] + sl[2], sl[1] + sl[3]) / Math.max(sl[0] + sl[2], sl[1] + sl[3]);
+      if (Math.abs(sh - ca) < .06) return { c: hueBest, tight: false, by: 'hue', slab: null } }
     return f0;
   }
   function bestByRim(D, size, cands, cm) {
@@ -816,6 +882,6 @@
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening, photoQuality, subgrade, overall };
+  const api = { hueCandidates, version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening, photoQuality, subgrade, overall };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -838,7 +838,7 @@ function draw(){
     else if(vert(s)){lx=s==='L'?X(inner)+36*dpr:X(inner)-36*dpr-tw;ly=Y(r.pad+r.H*.32)-th/2}else{lx=X(r.pad+r.W*.5)-tw/2;ly=s==='T'?Y(inner)+26*dpr:Y(inner)-26*dpr-th}
     lx=Math.max(4*dpr,Math.min(cv.width-tw-4*dpr,lx));cx.fillStyle='rgba(18,19,21,.86)';cx.beginPath();cx.roundRect(lx,ly,tw,th,th/2);cx.fill();cx.fillStyle='#fff';cx.fillText(txt,lx+8*dpr,ly+th/2+fs*.36);
   }
-  const fineLeft=fineUntil-performance.now(),act=drag&&drag.s?{s:drag.s,lp:drag.lp,a:1,f:null}:(!drag&&sel&&fineLeft>0)?(()=>{const t=tabPos(r,sel.s,sel.w),kb=view.w/L.cw,v=r.lines[sel.s][sel.w],along=vert(sel.s)?view.oy+t.y*kb:view.ox+t.x*kb;return{s:sel.s,lp:vert(sel.s)?{x:v,y:along}:{x:along,y:v},a:Math.min(1,fineLeft/700),f:t}})():null;
+  const fineLeft=fineUntil-performance.now(),act=drag&&drag.s?{s:drag.s,lp:drag.lp,a:1,f:null}:(!drag&&sel&&S[cur].r&&r.lines[sel.s])?(()=>{const t=tabPos(r,sel.s,sel.w),kb=view.w/L.cw,v=r.lines[sel.s][sel.w],along=vert(sel.s)?view.oy+t.y*kb:view.ox+t.x*kb;return{s:sel.s,lp:vert(sel.s)?{x:v,y:along}:{x:along,y:v},a:1,f:t}})():null;
   if(act)loupe(img,act.lp,(T)=>{const s=act.s,lp=act.lp;for(const w of['o','i']){const v=r.lines[s][w],a=vert(s)?T({x:v,y:lp.y-1e4}):T({x:lp.x-1e4,y:v}),b=vert(s)?T({x:v,y:lp.y+1e4}):T({x:lp.x+1e4,y:v});for(const[lw,c]of[[3,'rgba(0,0,0,.5)'],[1.5,w==='o'?'#16d6f0':'#ff2d8a']]){cx.strokeStyle=c;cx.lineWidth=lw*dpr;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}},act.f,act.a);
 }
 
@@ -1248,6 +1248,16 @@ function mapTap(side,e){const fig=$(side==='f'?'#pf':'#pb'),c=fig.querySelector(
 // ---------- prices: raw from Cardmarket / TCGplayer (pokemontcg.io), graded from real sales (PokeInvest) ----------
 const PR={key:null,state:null,v:null};
 function priceKey(){const I=S.ident;if(!I||!I.name||I.pokemon===false)return null;const M=I.match||{};return[I.name,M.set||I.set||'',M.number||I.number||''].join('|')}
+// TCGdex: Cardmarket (EUR) and TCGplayer (USD) prices are part of every card; no key, browser-friendly
+async function tcgdexPrice(name,set,number){const n=String(number).split('/')[0].replace(/^0+/,'').replace(/[^A-Za-z0-9]/g,'').toLowerCase(),base='https://api.tcgdex.net/v2/en';
+  const r=await fetch(base+'/cards?name='+encodeURIComponent(name.replace(/[-\s]*(ex|gx|v|vmax|vstar)$/i,m=>m)),{signal:AbortSignal.timeout(12000)});if(!r.ok)return null;let L=await r.json();if(!Array.isArray(L)||!L.length)return null;
+  const nm=name.toLowerCase().replace(/[^a-z0-9]/g,'');L=L.filter(c=>String(c.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nm)||L;
+  let cand=L.filter(c=>!n||String(c.localId||'').replace(/^0+/,'').toLowerCase().replace(/[^a-z0-9]/g,'')===n);if(!cand.length)cand=L;
+  for(const c of cand.slice(0,6)){const d=await (await fetch(base+'/cards/'+encodeURIComponent(c.id),{signal:AbortSignal.timeout(12000)})).json().catch(()=>null);if(!d)continue;
+    if(set&&d.set&&d.set.name&&cand.length>1&&d.set.name.toLowerCase()!==set.toLowerCase())continue;const P=d.pricing||{},cm=P.cardmarket||{},tp=P.tcgplayer||{};
+    const tv=Object.values(tp).find(v=>v&&typeof v==='object'&&(v.marketPrice!=null||v.market!=null));const eur=cm.trend??cm.avg30??cm.avg??null,usd=tv?(tv.marketPrice??tv.market):null;
+    if(eur!=null||usd!=null)return{eur,usd,src:'TCGdex',cardmarketUrl:d.id?`https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(name)}`:null}}
+  return null}
 async function rawDirect(name,set,number){const n=String(number).split('/')[0].replace(/[^A-Za-z0-9]/g,''),q=`name:"${name.replace(/"/g,'')}"`+(n?` number:${n}`:'');
   const r=await fetch('https://api.pokemontcg.io/v2/cards?pageSize=20&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(15000)});if(!r.ok)return null;const cs=(await r.json()).data||[];
   const c=cs.find(x=>set&&x.set&&x.set.name.toLowerCase()===set.toLowerCase())||cs[0];if(!c)return null;const cm=c.cardmarket&&c.cardmarket.prices||{},t=Object.values(c.tcgplayer&&c.tcgplayer.prices||{}).find(v=>v&&v.market!=null);
@@ -1256,12 +1266,14 @@ async function loadPrices(){const k=priceKey();if(!k||PR.key===k)return;PR.key=k
   const cache=store.get('px',{}),hit=cache[k];if(hit&&Date.now()-hit.t<12*36e5){PR.v=hit.v;PR.state='done';reportUI();return}
   const[name,set,number]=k.split('|');let v={};
   try{if(cfg.proxy&&!SAMPLE){const r=await fetch(cfg.proxy+'/prices?'+new URLSearchParams({name,set,number}),{signal:AbortSignal.timeout(25000)});if(r.ok)v=await r.json()}}catch(e){}
+  if(!v.raw||v.raw.eur==null&&v.raw.usd==null)try{v.raw=await tcgdexPrice(name,set,number)}catch(e){}
   if(!v.raw||v.raw.eur==null&&v.raw.usd==null)try{v.raw=await rawDirect(name,set,number)}catch(e){}
+  if((!v.raw||v.raw.eur==null&&v.raw.usd==null)&&S.ident&&S.ident.match&&S.ident.match.price!=null)v.raw={usd:+S.ident.match.price,src:'TCGplayer'};
   if(PR.key!==k)return;PR.v=v;PR.state=v.raw||v.graded?'done':'fail';
   if(PR.state==='done'){cache[k]={t:Date.now(),v};const ks=Object.keys(cache);if(ks.length>60)delete cache[ks[0]];store.set('px',cache)}reportUI()}
 function priceUI(e){const el=$('#val');if(priceKey()!==PR.key)setTimeout(loadPrices,0);
-  if(!PR.v||PR.state!=='done'||priceKey()!==PR.key){el.hidden=PR.state!=='busy'||priceKey()!==PR.key;if(!el.hidden)el.innerHTML='<div class="vh"><b>Value</b><span class="vtag">Looking up prices…</span></div>';return}
-  const v=PR.v,fx=v.eurPerUsd,G=v.graded&&v.graded.graded||[],eurOk=!!fx||!G.length,C=eurOk?'EUR':'USD';
+  if(!PR.v||PR.state!=='done'||priceKey()!==PR.key){const on=priceKey()===PR.key&&(PR.state==='busy'||PR.state==='fail');el.hidden=!on;if(on)el.innerHTML=PR.state==='busy'?'<div class="vh"><b>Value</b><span class="vtag">Looking up prices…</span></div>':'<div class="vh"><b>Value</b><span class="vtag">No prices found</span></div><p>Price sources didn’t answer for this card. Check the card name, set and number are right.</p>';return}
+  const v=PR.v,fx=v.eurPerUsd,G=v.graded&&v.graded.graded||[],hasEur=v.raw&&v.raw.eur!=null,eurOk=!!fx||(!G.length&&hasEur),C=eurOk?'EUR':'USD';
   const conv=usd=>usd==null?null:C==='EUR'?(fx?usd*fx:null):usd;
   let raw=C==='EUR'?(v.raw&&v.raw.eur!=null?v.raw.eur:conv(v.raw&&v.raw.usd)??conv(v.graded&&v.graded.rawUsd)):(v.raw&&v.raw.usd!=null?v.raw.usd:v.graded&&v.graded.rawUsd);
   const psaAt=g=>{const x=G.find(q=>/^psa$/i.test(q.grader)&&parseFloat(q.grade)===g);return x?{v:conv(x.usd),n:x.sales}:null};
@@ -1271,7 +1283,7 @@ function priceUI(e){const el=$('#val');if(priceKey()!==PR.key)setTimeout(loadPri
   if(raw!=null&&at&&at.v!=null){const gain=at.v-raw-fee;if(gain>Math.max(10,raw*.15)){tag='Worth grading';cls='go'}else if(gain>0){tag='Borderline';cls='mb'}else tag='Keep it raw';
     line=gain>0?`At PSA ${est}, about ${f(gain)} more than selling raw, after ${f(fee)} grading cost.`:`At PSA ${est}, grading costs more than it adds (${f(fee)} per card).`}
   else if(raw!=null)line=G.length?`No recent PSA ${est} sales to compare.`:'Graded prices aren’t available for this card yet.';
-  const src=[v.raw&&(v.raw.cardmarketUrl?`<a href="${esc(v.raw.cardmarketUrl)}" target="_blank" rel="noopener">Cardmarket</a>`:'TCGplayer'),G.length?'<a href="https://www.pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a> (sold prices)':''].filter(Boolean).join(' · ');
+  const src=[v.raw&&(v.raw.eur!=null?(v.raw.cardmarketUrl?`<a href="${esc(v.raw.cardmarketUrl)}" target="_blank" rel="noopener">Cardmarket</a>`:'Cardmarket'):'TCGplayer')+(v.raw&&v.raw.src==='TCGdex'?' via TCGdex':''),G.length?'<a href="https://www.pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a> (sold prices)':''].filter(Boolean).join(' · ');
   PR.line=[raw!=null&&`Raw ${f(raw)}`,p9&&`PSA 9 ${f(p9.v)}`,p10&&`PSA 10 ${f(p10.v)}`].filter(Boolean).join('  ·  ');
   el.hidden=false;el.innerHTML=`<div class="vh"><b>Value</b>${tag?`<span class="vtag ${cls}">${tag}</span>`:''}</div>
     <div class="vrow"><div><small>Raw</small><b>${f(raw)}</b></div><div class="${est===9?'hl':''}"><small>PSA 9</small><b>${f(p9&&p9.v)}</b></div><div class="${est>=10?'hl':''}"><small>PSA 10</small><b>${f(p10&&p10.v)}</b></div></div>
