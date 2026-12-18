@@ -191,7 +191,7 @@ async function ebayAuth(env) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: 'Basic ' + btoa(env.EBAY_CLIENT_ID + ':' + env.EBAY_CLIENT_SECRET),
+      Authorization: 'Basic ' + btoa(String(env.EBAY_CLIENT_ID).trim() + ':' + String(env.EBAY_CLIENT_SECRET).trim()),
     },
     body: 'grant_type=client_credentials&scope=' + encodeURIComponent('https://api.ebay.com/oauth/api_scope'),
   });
