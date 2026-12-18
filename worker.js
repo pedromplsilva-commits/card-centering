@@ -16,6 +16,12 @@
 //   GET  /lookup   ?name=&number=&set=            -> {id, name, set, number, rarity, year, price}
 //   GET  /listing  ?url=                          -> {images:[urls]}  (link import)
 //   GET  /img      ?u=                            -> the image bytes   (link import)
+//   GET  /prices   ?name=&number=&set=            -> raw (Cardmarket EUR / TCGplayer USD) and graded sale prices
+//
+// Prices: raw prices come from pokemontcg.io (Cardmarket + TCGplayer). Graded prices (PSA, CGC, BGS, TAG) come
+// from PokeInvest, which uses real completed sales; it needs no key (about 30 lookups a day), or set
+//   POKEINVEST_KEY     (secret, optional)  free key from pokeinvest.io (1,000 lookups a month)
+// Answers are cached for 12 hours, so the same card costs one lookup a day at most.
 
 const DEFAULT_ORIGIN = 'https://pedromplsilva-commits.github.io';
 const DEFAULT_CLAUDE = 'claude-sonnet-5-5';
@@ -43,6 +49,7 @@ export default {
     try {
       if (url.pathname === '/vision' && req.method === 'POST') return json(await vision(req, env));
       if (url.pathname === '/lookup') return json(await lookup(url.searchParams, env));
+      if (url.pathname === '/prices') return json(await cached(req, () => prices(url.searchParams, env)));
       if (url.pathname === '/listing') {
         // Remember each listing's photos for a day, so trying it again doesn't hit the site again.
         const key = new Request('https://cache.card-proxy/listing-v2?u=' + encodeURIComponent(url.searchParams.get('url') || ''));
@@ -144,6 +151,7 @@ async function askClaude(prompt, images, env) {
     body: JSON.stringify({
       model: env.MODEL || DEFAULT_CLAUDE,
       max_tokens: 1024,
+      temperature: 0,
       messages: [{ role: 'user', content }],
     }),
   });
@@ -175,6 +183,61 @@ async function lookup(p, env) {
     year: card.set && card.set.releaseDate ? card.set.releaseDate.slice(0, 4) : undefined,
     price: first ? first.market.toFixed(2) : undefined,
   };
+}
+
+// ---------- prices ----------
+async function cached(req, make) {
+  const cache = caches.default, key = new Request(new URL(req.url).toString(), { method: 'GET' });
+  const hit = await cache.match(key);
+  if (hit) return hit.json();
+  const v = await make();
+  if (v && !v.error) await cache.put(key, new Response(JSON.stringify(v), { headers: { 'Cache-Control': 'max-age=43200', 'Content-Type': 'application/json' } }));
+  return v;
+}
+async function usdToEur() {
+  try { const r = await fetch('https://api.frankfurter.app/latest?from=USD&to=EUR'); const j = await r.json(); return j.rates && j.rates.EUR || null } catch (e) { return null }
+}
+async function prices(p, env) {
+  const name = (p.get('name') || '').trim(), num = (p.get('number') || '').split('/')[0].trim(), set = (p.get('set') || '').trim();
+  if (!name) return { error: 'name needed' };
+  const [raw, graded, fx] = await Promise.all([
+    lookupRaw(name, num, set, env).catch(() => null),
+    pokeinvest([name, set, num].filter(Boolean).join(' '), env).catch(() => null),
+    usdToEur(),
+  ]);
+  return { raw, graded, eurPerUsd: fx, at: new Date().toISOString() };
+}
+async function lookupRaw(name, num, set, env) {
+  const q = `name:"${name.replace(/"/g, '')}"` + (num ? ` number:${num.replace(/[^A-Za-z0-9]/g, '')}` : '');
+  const headers = env.POKEMONTCG_KEY ? { 'X-Api-Key': env.POKEMONTCG_KEY } : {};
+  const r = await fetch('https://api.pokemontcg.io/v2/cards?pageSize=20&q=' + encodeURIComponent(q), { headers });
+  if (!r.ok) return null;
+  const cards = (await r.json()).data || [];
+  const c = cards.find((x) => set && x.set && x.set.name.toLowerCase() === set.toLowerCase()) || cards[0];
+  if (!c) return null;
+  const cm = c.cardmarket && c.cardmarket.prices || {}, tp = c.tcgplayer && c.tcgplayer.prices || {};
+  const t = Object.values(tp).find((v) => v && v.market != null);
+  return { id: c.id, set: c.set && c.set.name, eur: cm.trendPrice ?? cm.averageSellPrice ?? cm.avg30 ?? null, eurAvg30: cm.avg30 ?? null,
+    usd: t ? t.market : null, cardmarketUrl: c.cardmarket && c.cardmarket.url, tcgplayerUrl: c.tcgplayer && c.tcgplayer.url, updated: c.cardmarket && c.cardmarket.updatedAt };
+}
+async function pokeinvest(q, env) {
+  const base = 'https://www.pokeinvest.io/api';
+  let j;
+  if (env.POKEINVEST_KEY) {
+    const h = { 'X-API-Key': env.POKEINVEST_KEY };
+    const s = await (await fetch(base + '/search?q=' + encodeURIComponent(q), { headers: h })).json();
+    const first = Array.isArray(s) ? s[0] : (s.results || s.cards || [])[0];
+    const id = first && (first.pokeinvest_id || first.id);
+    if (!id) return null;
+    const r = await fetch(base + '/prices/' + encodeURIComponent(id), { headers: h });
+    if (!r.ok) return null; j = await r.json();
+  } else {
+    const r = await fetch(base + '/price?q=' + encodeURIComponent(q));
+    if (!r.ok) return null; j = await r.json();
+  }
+  if (!j) return null;
+  const g = (j.graded || []).map((x) => ({ grader: x.grader, grade: String(x.grade), usd: x.median_usd, sales: x.sales, days: x.window_days }));
+  return { name: j.name, set: j.set_name, rawUsd: j.ungraded && j.ungraded.median_usd, graded: g, population: j.population || null, source: 'PokeInvest' };
 }
 
 function checkUrl(u) {

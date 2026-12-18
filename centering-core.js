@@ -196,6 +196,52 @@
       if (!best || sc > best.sc) best = { ...q, rim: r, sc } }
     return best;
   }
+
+  // ---------- outline repair: a straight photo of a card has roughly parallel opposite sides and a 63×88 shape ----------
+  // 1) a side tilted >2.5° against its opposite (while the other pair agrees) usually sits on a stand, bag seam or glare:
+  //    re-find it parallel to the good side, where the card's shape predicts, on the line with the most consistent edge,
+  //    and only take it if that edge is clearly stronger than the tilted one (a bent card's real edge stays)
+  function repairQuad(D, Q, size) {
+    const lumAt = (x, y) => { const W = D.width, H = D.height, d = D.data; x = Math.max(0, Math.min(W - 1.001, x)); y = Math.max(0, Math.min(H - 1.001, y)); const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = (y0 * W + x0) * 4, j = i + W * 4, L = k => .299 * d[k] + .587 * d[k + 1] + .114 * d[k + 2]; return (L(i) * (1 - fx) + L(i + 4) * fx) * (1 - fy) + (L(j) * (1 - fx) + L(j + 4) * fx) * fy };
+    const S = [[0, 1], [1, 2], [3, 2], [0, 3]], dir = (a, b) => { const v = { x: b.x - a.x, y: b.y - a.y }, l = Math.hypot(v.x, v.y) || 1; return { x: v.x / l, y: v.y / l } };
+    const angD = (u, v) => Math.acos(Math.min(1, Math.abs(u.x * v.x + u.y * v.y))) * 180 / Math.PI;
+    const inter = (p1, d1, p2, d2) => { const den = d1.x * d2.y - d1.y * d2.x; if (Math.abs(den) < 1e-9) return null; const t = ((p2.x - p1.x) * d2.y - (p2.y - p1.y) * d2.x) / den; return { x: p1.x + d1.x * t, y: p1.y + d1.y * t } };
+    let q = Q.map(p => ({ ...p })); const changed = [];
+    const line = k => ({ p: q[S[k][0]], d: dir(q[S[k][0]], q[S[k][1]]) });
+    // edge score of the line through p with direction d, between the two crossing sides
+    const score = (p, d, k, n) => { const c = k === 0 || k === 2 ? [3, 1] : [0, 2], a = line(c[0]), b = line(c[1]), e0 = inter(p, d, a.p, a.d), e1 = inter(p, d, b.p, b.d); if (!e0 || !e1) return null;
+      const g = [], sg = []; for (let i = 0; i < 60; i++) { const u = .12 + .76 * i / 59, x = e0.x + (e1.x - e0.x) * u, y = e0.y + (e1.y - e0.y) * u, A = lumAt(x + n.x * 2.5, y + n.y * 2.5), B = lumAt(x - n.x * 2.5, y - n.y * 2.5); g.push(Math.abs(A - B)); sg.push(Math.sign(A - B)) }
+      g.sort((x, y) => x - y); return { sc: (g[30] + g[15]) / 2 * (.5 + .5 * Math.abs(sg.reduce((x, y) => x + y, 0)) / 60), e0, e1 } };
+    const setSide = (k, e0, e1) => { const c = k === 0 || k === 2 ? [3, 1] : [0, 2], [a, b] = S[k]; const ends = k === 0 || k === 2 ? [e0, e1] : [e0, e1]; q[a] = ends[0]; q[b] = ends[1]; changed.push(k) };
+    // outward normal of side k (away from the quad's centre)
+    const cen = () => ({ x: (q[0].x + q[1].x + q[2].x + q[3].x) / 4, y: (q[0].y + q[1].y + q[2].y + q[3].y) / 4 });
+    const outN = k => { const { p, d } = line(k), n = { x: -d.y, y: d.x }, c = cen(); return (p.x - c.x) * n.x + (p.y - c.y) * n.y < 0 ? { x: -n.x, y: -n.y } : n };
+    // 1) tilt
+    for (const [a, b, o1, o2] of [[0, 2, 1, 3], [1, 3, 0, 2]]) {
+      const da = angD(line(a).d, line(b).d), dOther = angD(line(o1).d, line(o2).d); if (da < 2.5 || dOther > Math.min(3, da * .65)) continue;
+      const perp = line(o1).d, devA = 90 - angD(line(a).d, perp), devB = 90 - angD(line(b).d, perp), bad = devA > devB ? a : b, good = bad === a ? b : a;
+      const g = line(good), gl = Math.hypot(q[S[good][1]].x - q[S[good][0]].x, q[S[good][1]].y - q[S[good][0]].y), hz = good === 0 || good === 2, exp = gl * (hz ? size[1] / size[0] : size[0] / size[1]);
+      const mid = { x: (q[S[good][0]].x + q[S[good][1]].x) / 2, y: (q[S[good][0]].y + q[S[good][1]].y) / 2 }, n0 = outN(good), n = { x: -n0.x, y: -n0.y };
+      let best = null; for (let t = exp * .9; t <= exp * 1.1; t += 1) { const r = score({ x: mid.x + n.x * t, y: mid.y + n.y * t }, g.d, bad, n); if (!r) continue; r.raw = r.sc; r.t = t; r.sc *= Math.exp(-.5 * Math.pow((t / exp - 1) / .03, 2)); if (!best || r.sc > best.sc) best = r }
+      if (best) { const ppm = gl / (hz ? size[0] : size[1]); for (let t = best.t - 1.5 * ppm; t <= best.t + 1.5 * ppm; t += .5) { const r = score({ x: mid.x + n.x * t, y: mid.y + n.y * t }, g.d, bad, n); if (r && r.sc > best.raw) { best = { ...r, raw: r.sc, t } } } }
+      const cur = score(q[S[bad][0]], line(bad).d, bad, n);
+      if (best && best.raw > 6 && (!cur || best.raw > cur.sc * 1.25)) setSide(bad, best.e0, best.e1);
+    }
+    // 2) shape, only once a side had to be re-found (a hard photo): a side that stopped at the artwork's edge moves out to the
+    //    nearest strong edge that brings the outline to the card's 63×88 shape; the side just re-found stays put
+    if (changed.length) {
+      const dims = () => { const w = (Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y) + Math.hypot(q[2].x - q[3].x, q[2].y - q[3].y)) / 2, h = (Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y) + Math.hypot(q[2].x - q[1].x, q[2].y - q[1].y)) / 2; return { w, h, r: h / w } };
+      const want = size[1] / size[0], { w, h, r } = dims(), err = r / want - 1;
+      if (Math.abs(err) > .02) {
+        const ppm = w / size[0], sides = (err < 0 ? [0, 2] : [1, 3]).filter(k => !changed.includes(k)), opts = [];
+        for (const k of sides) { const { p, d } = line(k), n = outN(k), base = score(p, d, k, n); if (!base) continue; const prof = [];
+          for (let t = 1; t <= 3.5 * ppm; t += 1) { const r2 = score({ x: p.x + n.x * t, y: p.y + n.y * t }, d, k, n); prof.push({ t, ...(r2 || { sc: 0 }) }) }
+          for (let i = 1; i < prof.length - 1; i++) { const c = prof[i]; if (c.sc >= prof[i - 1].sc && c.sc >= prof[i + 1].sc && c.sc >= Math.max(8, .5 * base.sc)) { const nr = err < 0 ? (h + c.t) / w : h / (w + c.t); opts.push({ k, ...c, gain: Math.abs(err) - Math.abs(nr / want - 1) }) } } }
+        opts.sort((a, b) => b.gain - a.gain || b.sc - a.sc); const o = opts[0]; if (o && o.gain > .01) setSide(o.k, o.e0, o.e1);
+      }
+    }
+    return changed.length ? q : null;
+  }
   // final step for every automatic outline: chase the printed border colour so the edges sit on the card itself
   // (not on a sleeve, a shadow or the plastic), then tidy the corners to sub-pixel
   function findCard(D, size, opt = {}) {
@@ -203,8 +249,9 @@
     if (!opt.noContrast) try { f = pickClean(D, size, f) } catch (e) {}
     if (f.tight || !f.c) return f;
     let ch = null; try { ch = chaseBorder(D, f.c, size) } catch (e) {}
-    if (ch && ch.support >= .45) { const C = refineCorners(D, ch.c, Math.max(2, Math.round(dist(ch.c[0], ch.c[1]) / size[0] * .5))); return { ...f, c: C, chased: ch.fam, support: ch.support } }
-    return { ...f, support: ch ? ch.support : 0 };
+    if (ch && ch.support >= .45) { let C = refineCorners(D, ch.c, Math.max(2, Math.round(dist(ch.c[0], ch.c[1]) / size[0] * .5))); let rp = null; try { rp = repairQuad(D, C, size) } catch (e) {} if (rp) C = rp; return { ...f, c: C, chased: ch.fam, support: ch.support, repaired: !!rp } }
+    let rp = null; try { rp = repairQuad(D, f.c, size) } catch (e) {}
+    return { ...f, c: rp || f.c, support: ch ? ch.support : 0, repaired: !!rp };
   }
   function findCardRaw(D, size, opt = {}) {
     let a = findCardBlob(D, size, opt);
@@ -589,6 +636,20 @@
     return best;
   }
   // Pokémon card back: deep-blue border all round and a blue swirl body, with the red/white Poké Ball in the middle.
+  // ---------- is this the back of a Pokémon card? ----------
+  // Every English back has the same printed design, so the card is shrunk to 24 × 34 cells, each colour channel is normalised
+  // (which removes tint, brightness, sleeves and bags) and it is correlated with a reference back built from five real back photos
+  // (also turned 180°). Backs score 0.5–1, fronts stay under ~0.25.
+  const BACK_TPL = (() => { const b = typeof atob === 'function' ? atob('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') : Buffer.from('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', 'base64').toString('binary'); const o = new Float32Array(b.length); for (let i = 0; i < b.length; i++) { let v = b.charCodeAt(i); if (v > 127) v -= 256; o[i] = v / 40 } return o })();
+  function backMatch(r) {
+    const GW = 24, GH = 34, R = r.rect, d = R.data, TW = R.width, x0 = r.pad, y0 = r.pad, W = r.W, H = r.H, f = new Float32Array(GW * GH * 3);
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) { const s = [0, 0, 0]; let n = 0; const xa = x0 + gx * W / GW, xb = x0 + (gx + 1) * W / GW, ya = y0 + gy * H / GH, yb = y0 + (gy + 1) * H / GH;
+      for (let y = ya | 0; y < yb; y += 2) for (let x = xa | 0; x < xb; x += 2) { const i = (y * TW + x) * 4; s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++ }
+      for (let c = 0; c < 3; c++) f[(gy * GW + gx) * 3 + c] = s[c] / Math.max(1, n) }
+    for (let c = 0; c < 3; c++) { let m = 0, v = 0; const N = f.length / 3; for (let k = c; k < f.length; k += 3) m += f[k]; m /= N; for (let k = c; k < f.length; k += 3) v += (f[k] - m) ** 2; v = Math.sqrt(v / N) || 1; for (let k = c; k < f.length; k += 3) f[k] = (f[k] - m) / v }
+    let a = 0, b = 0; for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) for (let c = 0; c < 3; c++) { const t = (gy * GW + gx) * 3 + c; a += f[t] * BACK_TPL[t]; b += f[((GH - 1 - gy) * GW + (GW - 1 - gx)) * 3 + c] * BACK_TPL[t] }
+    return Math.max(a, b) / f.length;
+  }
   function backScore(r) {
     const R = r.rect, d = R.data, TW = R.width, x0 = r.pad, y0 = r.pad, W = r.W, H = r.H;
     const blue = (x, y) => { const i = ((Math.round(y) * TW) + Math.round(x)) * 4, R0 = d[i], G = d[i + 1], B = d[i + 2], mx = Math.max(R0, G, B), mn = Math.min(R0, G, B); return B === mx && B - R0 > 25 && B - G > 5 && mx - mn > 30 };
@@ -601,7 +662,9 @@
     const ring = rb / rn, body = bb / bn; red /= cn; wh /= cn;
     const yel = (v0, v1) => { let y = 0, k = 0; for (let v = v0; v < v1; v += .01) for (let u = .15; u < .85; u += .01) { const i = ((Math.round(y0 + H * v) * TW) + Math.round(x0 + W * u)) * 4, a = d[i], g = d[i + 1], b = d[i + 2]; k++; if (a > 180 && g > 120 && b < 110 && a - b > 90) y++ } return y / k };
     const logoT = yel(.08, .3), logoB = yel(.7, .92); // the yellow "Pokémon" logo, once upright and once upside down
-    return { ring, body, red, white: wh, logoT, logoB, back: body > .12 && red > .05 && wh > .1 && (ring > .6 || logoT > .12 && logoB > .12) };
+    let tpl = 0; try { tpl = backMatch(r) } catch (e) {}
+    const colour = body > .12 && red > .05 && wh > .1 && (ring > .6 || logoT > .12 && logoB > .12);
+    return { ring, body, red, white: wh, logoT, logoB, tpl, back: tpl >= .42 || colour && tpl >= .25, front: tpl < .25 && !colour };
   }
   const rotate = (D, r, opts = {}) => analyze(D, { ...opts, corners: [r.corners[3], r.corners[0], r.corners[1], r.corners[2]] });
   const wholeImage = (D, opts = {}) => { const W = D.width, H = D.height; return analyze(D, { ...opts, corners: orientPortrait([{ x: 0, y: 0 }, { x: W - 1, y: 0 }, { x: W - 1, y: H - 1 }, { x: 0, y: H - 1 }]) }) };
@@ -695,9 +758,64 @@
     const out = []; for (const row of gr.g) { let r = side === 'f' ? row[2] : backReq(row[3], ct); if (r == null) continue; if (Array.isArray(r)) r = r[1]; const max = eff(r); if (!out.length || max > out[out.length - 1].max) out.push({ grade: row[0] + (row[1] ? ' ' + row[1] : ''), short: row[0], max }) }
     return out;
   }
+
+  // ---------- photo quality: is this photo good enough to judge corners and edges? ----------
+  // sharpness = how wide the cut edge's light-to-dark step is (a sharp photo steps within a few tenths of a mm),
+  // glare = share of the card's face that is blown out to white, resolution = source pixels per mm
+  function photoQuality(r) {
+    const R = r.rect, d = R.data, TW = R.width, TH = R.height, p = r.ppm, L = r.lines;
+    const lum = (x, y) => { x = Math.max(0, Math.min(TW - 1, Math.round(x))); y = Math.max(0, Math.min(TH - 1, Math.round(y))); const i = (y * TW + x) * 4; return .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2] };
+    const widths = [];
+    for (const s of ['T', 'R', 'B', 'L']) {
+      const o = L[s].o, hz = s === 'T' || s === 'B', a0 = hz ? L.L.o : L.T.o, a1 = hz ? L.R.o : L.B.o;
+      for (let k = 0; k < 14; k++) {
+        const t = a0 + (a1 - a0) * (.25 + .5 * k / 13), prof = [];
+        for (let u = -1.6 * p; u <= 1.6 * p; u += 1) prof.push(hz ? lum(t, o + u) : lum(o + u, t));
+        const n = Math.max(2, Math.round(.4 * p)), m0 = prof.slice(0, n).reduce((a, b) => a + b, 0) / n, m1 = prof.slice(-n).reduce((a, b) => a + b, 0) / n, ct = Math.abs(m1 - m0);
+        if (ct < 30) continue;
+        let g = 0; for (let i = 1; i < prof.length; i++) g = Math.max(g, Math.abs(prof[i] - prof[i - 1]));
+        if (g > 0) widths.push(ct / g / p);
+      }
+    }
+    widths.sort((a, b) => a - b);
+    const edgeMm = widths.length >= 6 ? widths[widths.length >> 1] : null;
+    let n = 0, blown = 0;
+    const x0 = L.L.o + 1.5 * p, x1 = L.R.o - 1.5 * p, y0 = L.T.o + 1.5 * p, y1 = L.B.o - 1.5 * p, st = Math.max(1, Math.round(p / 3));
+    for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) { const i = ((y | 0) * TW + (x | 0)) * 4; n++; if (d[i] > 246 && d[i + 1] > 246 && d[i + 2] > 246) blown++ }
+    const glare = n ? blown / n : 0, res = r.srcppm || p;
+    // camera angle: the card's plane recovered from its four corners (focal length taken as a typical phone's, ~0.85 × the long side)
+    let angle = null;
+    try { const C = r.corners, sw = r.src && r.src.width, sh = r.src && r.src.height; if (C && C.length === 4 && sw && sh) {
+      const f = .85 * Math.max(sw, sh), cx = sw / 2, cy = sh / 2, [cw, ch] = r.size && SIZES[r.size] || SIZES.std;
+      const h = homog([{ x: 0, y: 0 }, { x: cw, y: 0 }, { x: cw, y: ch }, { x: 0, y: ch }], C.map(q => ({ x: q.x - cx, y: q.y - cy })));
+      const r1 = [h[0] / f, h[3] / f, h[6]], r2 = [h[1] / f, h[4] / f, h[7]], nz = r1[0] * r2[1] - r1[1] * r2[0], nn = Math.hypot(r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], nz);
+      // normalise for the two columns' different scales
+      const s1 = Math.hypot(...r1), s2 = Math.hypot(...r2); if (s1 > 0 && s2 > 0 && nn > 0) angle = Math.acos(Math.min(1, Math.abs(nz) / nn)) * 180 / Math.PI } } catch (e) {}
+    const issues = [];
+    if (edgeMm != null && edgeMm > .55) issues.push({ k: 'blur', t: 'Slightly blurry', tip: 'Hold steady or tap to focus' });
+    if (glare > .03) issues.push({ k: 'glare', t: 'Glare on the card', tip: 'Tilt the card away from the light' });
+    if (res < 9) issues.push({ k: 'res', t: 'Low resolution', tip: 'Move closer so the card fills the frame' });
+    if (angle != null && angle > 18) issues.push({ k: 'angle', t: `Taken at a ${Math.round(angle)}° angle`, tip: 'Hold the phone flat above the card' });
+    return { edgeMm, glare, ppm: res, angle, issues, ok: !issues.length };
+  }
+  // ---------- condition subgrades from defect levels ----------
+  // levels: array of 'none' | 'light' | 'moderate' | 'heavy' for one category (corners, edges or surface), or null if not checked
+  function subgrade(levels) {
+    if (!levels) return null; const n = { light: 0, moderate: 0, heavy: 0 }; for (const l of levels) if (n[l] != null) n[l]++;
+    if (n.heavy) return n.heavy > 1 ? 5 : 6;
+    if (n.moderate) return n.moderate > 1 ? 7 : 8;
+    if (n.light) return n.light > 2 ? 8.5 : n.light > 1 ? 9 : 9.5;
+    return 10;
+  }
+  // overall estimate: graders cap the grade at the weakest category; a second weak category pulls it half a grade lower
+  function overall(subs, half = true) {
+    const v = subs.filter(x => x != null); if (!v.length) return null; v.sort((a, b) => a - b);
+    let g = v[0]; if (v.length > 1 && v[1] < 10 && v[1] - v[0] <= .5 && v[0] < 10) g -= .5;
+    g = Math.max(1, g); return half ? Math.floor(g * 2) / 2 : Math.floor(g);
+  }
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
   function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
-  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening };
+  const api = { version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening, photoQuality, subgrade, overall };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
 })(typeof self !== 'undefined' ? self : this);

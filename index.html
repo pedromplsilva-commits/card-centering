@@ -24,6 +24,38 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
 </style>
 </head>
 <body>
+<div id="scan" class="scan" hidden role="dialog" aria-modal="true" aria-label="Scan your card">
+  <div class="sc-top"><button type="button" class="sc-x" id="scx" aria-label="Close scanner"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><div class="sc-brand">Centering<span>.</span></div><div class="sc-steps"><span id="scs1" class="on"></span><span id="scs2"></span></div></div>
+  <div class="sc-stage">
+    <div class="lvl lvl-h t"><b></b></div>
+    <div class="lvl lvl-v l"><b></b></div>
+    <div class="sc-view" id="scview">
+      <video id="scv" playsinline muted autoplay></video>
+      <div class="sc-frame" id="scf"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+      <div class="sc-nocam" id="scnocam" hidden><p id="scnot">The live camera isn't available here.</p><button type="button" class="big" id="scopen">Open camera</button></div>
+    </div>
+    <div class="lvl lvl-v r"><b></b></div>
+    <div class="lvl lvl-h b"><b></b></div>
+  </div>
+  <div class="sc-msg"><b><span class="sc-em">✋</span><span id="sct">Scan front side</span></b><span id="scm">Align your card within the frame and use the level guides to keep your phone perfectly straight.</span></div>
+  <div class="sc-bot"><button type="button" class="sc-link" id="scskip" hidden>Skip back</button><button type="button" class="shutter" id="scshot" aria-label="Take photo"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" class="rg"/><circle cx="32" cy="32" r="29" class="rp" id="scring"/></svg><i></i></button><span class="sc-link sc-ph"></span></div>
+  <div class="sc-review" id="screv" hidden>
+    <div class="sc-rv"><h3 id="srt">Scan completed 👌</h3><p class="sc-sub" id="srs">Please confirm it or retake</p>
+      <div class="sc-pic"><img id="scimg" alt="Your picture"><span>Your picture</span></div>
+      <p class="sc-verdict" id="scchk"></p></div>
+    <div class="sc-act"><button type="button" class="big" id="scok">Confirm scan</button><button type="button" class="sc-back" id="scre"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg>Retake</button></div>
+  </div>
+  <input id="scfile" type="file" accept="image/*" capture="environment" hidden>
+</div>
+<div id="msg" class="mut" role="status"></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="drw" class="drw" hidden><div class="bd" id="dbd"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dtl"><span class="grab"></span><button type="button" id="dx" class="dx" aria-label="Close">×</button>
+      <h3 id="dtl">Import from a listing</h3><p class="mut">Paste an eBay or Vinted link. The clearest front and back photos are picked for you.</p>
+      <form id="lf"><div class="fld"><input id="lu" type="url" inputmode="url" placeholder="https://www.ebay.com/itm/…" aria-label="Listing link" autocomplete="off"><button type="button" id="lclr" class="clr" aria-label="Clear link" hidden>×</button></div><button class="pri">Import</button></form>
+      <p id="dmsg" class="dmsg"></p></div></div>
+<div id="gs" class="dv" hidden><div class="dvbd" id="gsbd"></div><div class="dvs gss" role="dialog" aria-modal="true" aria-labelledby="gsn"><button type="button" class="dvx" id="gsx" aria-label="Close">×</button><h3 id="gsn"></h3><p class="gsi">Centering: the wider border’s share of two opposite borders.</p><div id="gsb"></div></div></div>
+<div id="dv" class="dv" hidden><div class="dvbd" id="dvbd"></div><div class="dvs" role="dialog" aria-modal="true" aria-labelledby="dvn"><button type="button" class="dvx" id="dvx" aria-label="Close">×</button><canvas id="dvc"></canvas><div class="dvt"><span class="dic" id="dvi"></span><div><b id="dvn"></b><small id="dvm"></small></div></div><div class="dvnav"><button type="button" id="dvp" aria-label="Previous defect">‹</button><span id="dvk"></span><button type="button" id="dvnx" aria-label="Next defect">›</button></div><button type="button" class="dvno" id="dvno">Not damage</button></div></div>
 
 <style>
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:20px 14px;flex-wrap:wrap}
@@ -52,7 +84,7 @@ body.locked{position:fixed;left:0;right:0;overflow:hidden}
 .add .up{min-height:48px;background:var(--acc);color:#fff}
 .add .cam{min-height:48px;background:var(--card);border:1px solid var(--ln)}
 #msg{font-size:14px;margin:-6px 0 10px}#msg.err{color:var(--low)}
-#toast{position:fixed;left:50%;bottom:20px;z-index:50;width:min(92vw,440px);transform:translate(-50%,16px);opacity:0;transition:opacity .25s,transform .25s;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25)}#toast.on{opacity:1;transform:translate(-50%,0)}#toast[hidden]{display:none}
+#toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));bottom:auto;z-index:90;width:min(92vw,440px);transform:translate(-50%,-16px);opacity:0;transition:opacity .25s,transform .25s;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:14px;font-weight:600;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.25)}#toast.on{opacity:1;transform:translate(-50%,0)}#toast[hidden]{display:none}
 #thumbs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
 #thumbs figure{margin:0;flex:none;width:84px;text-align:center}#thumbs img{width:84px;height:112px;object-fit:cover;border-radius:8px;display:block}#thumbs figcaption{font-size:12px;font-weight:700;color:var(--mut);padding-top:2px}
 #thumbs img{width:84px;height:110px;object-fit:cover;border-radius:10px;display:block}
@@ -60,18 +92,15 @@ body.locked{position:fixed;left:0;right:0;overflow:hidden}
 </style>
 <header><div class="wrap">
   <h1>Centering<span>.</span></h1>
+  <nav class="steps" id="steps" aria-label="Steps"><button class="nw tx" id="loghd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>My gradings</button><button class="nw tx" id="newc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New grading</button></nav>
 </div>
 <div class="wrap">
   <div class="add">
     <button class="up" id="fileb">Upload front</button><button id="camb" class="cam">Scan card</button><button id="lnkb" class="cam">Import link</button><input id="file" type="file" accept="image/*" multiple hidden><input id="cam" type="file" accept="image/*" capture="environment" hidden>
   </div>
-  <div id="msg" class="mut"></div>
-<div id="toast" role="status" aria-live="polite" hidden></div>
-  <div id="drw" class="drw" hidden><div class="bd" id="dbd"></div>
-    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dtl"><span class="grab"></span><button type="button" id="dx" class="dx" aria-label="Close">×</button>
-      <h3 id="dtl">Import from a listing</h3><p class="mut">Paste an eBay or Vinted link. The clearest front and back photos are picked for you.</p>
-      <form id="lf"><div class="fld"><input id="lu" type="url" inputmode="url" placeholder="https://www.ebay.com/itm/…" aria-label="Listing link" autocomplete="off"><button type="button" id="lclr" class="clr" aria-label="Clear link" hidden>×</button></div><button class="pri">Import</button></form>
-      <p id="dmsg" class="dmsg"></p></div></div>
+
+
+
   <div id="thumbs"></div>
 </div></header>
 
@@ -196,6 +225,256 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .tools button{background:none;color:var(--mut);font-size:14px;padding:0 10px;min-height:40px;font-weight:600}
 .tools button:hover{color:var(--ink)}
 .tools button[aria-pressed=true]{color:var(--acc)}
+
+/* ---------- grade report ---------- */
+.score{padding:0}
+.rhd{display:flex;align-items:center;gap:16px;padding:20px 18px 6px}
+.ring{position:relative;width:84px;height:84px;flex:none;--gc:var(--ink)}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:5}.ring .rt{stroke:var(--soft)}.ring .rf{stroke:var(--gc);stroke-linecap:round;stroke-dasharray:176;stroke-dashoffset:176;transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+.ring .rv2{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}
+.ring small{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--mut)}.ring b{font-size:30px;font-weight:800;letter-spacing:-.03em;color:var(--gc);font-variant-numeric:tabular-nums;margin-top:3px}
+.g10{--gc:var(--ok)}.g9{--gc:light-dark(#0e7c66,#38c9a6)}.g8{--gc:var(--mid)}.glo{--gc:var(--low)}
+.rtx{min-width:0}.rtx h3{font-size:21px;letter-spacing:-.02em;margin:3px 0 4px}.rtx p{margin:0;font-size:13px;color:var(--mut);line-height:1.4}
+.oth{display:flex;gap:6px;flex-wrap:wrap;padding:8px 18px 4px}.oth:empty{display:none}
+.oth span{font-size:12px;font-weight:700;color:var(--mut);background:var(--soft);border-radius:99px;padding:4px 10px;font-variant-numeric:tabular-nums}.oth b{color:var(--ink);margin-left:4px}
+.subs{margin:10px 18px 0;border-top:1px solid var(--ln)}
+.sg{display:grid;grid-template-columns:86px minmax(0,1fr) 44px 14px;align-items:center;gap:12px;width:100%;min-height:52px;padding:0;background:none;border-radius:0;border-bottom:1px solid var(--ln);text-align:left;font-weight:700;font-size:15px}
+.sg .bar{height:4px;border-radius:2px;background:var(--soft);position:relative;overflow:hidden}.sg .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--gc);transition:width .5s}
+.sg .v{text-align:right;font-size:17px;font-weight:800;color:var(--gc);font-variant-numeric:tabular-nums}.sg .v.na{font-size:13px;color:var(--mut);font-weight:700}
+.sg svg{width:14px;height:14px;fill:none;stroke:var(--mut);stroke-width:2.2;transition:transform .2s}.sg[aria-expanded=true] svg{transform:rotate(180deg)}
+.sgp{padding:2px 0 12px;border-bottom:1px solid var(--ln);font-size:13px;color:var(--mut)}.sgp[hidden]{display:none}
+.sgp .chips{border:0;padding:0}
+.sgp ul{list-style:none;margin:0;padding:0}.sgp li{display:flex;align-items:center;gap:10px;padding:7px 0;color:var(--ink);font-weight:600}
+.sgp li i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok)}.sgp li.light i{background:#e3b341}.sgp li.moderate i{background:#e8890c}.sgp li.heavy i{background:#d4472a}
+.sgp li small{margin-left:auto;font-size:12px;font-weight:800;color:var(--mut);text-transform:capitalize}
+.sgp .grp{margin-top:6px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.sgp p{margin:6px 0 0}
+.dmap{padding:14px 18px 2px}.dmap .pair{margin:0}
+.dmap .pair figure{background:none;padding:0;border:0}.dmap .pair figure canvas{border-radius:10px}.dmap .pair figure.on canvas{box-shadow:0 0 0 2px var(--ink)}
+.dmap .pair figcaption{flex-direction:row;justify-content:center;gap:6px;padding-top:6px}.dmap .pair figcaption span{font-size:13px;font-weight:700;color:var(--mut)}.dmap .fup{color:var(--ink);text-decoration:none;font-size:14px;background:var(--soft);border-radius:99px;min-height:36px;top:46%}
+.val{margin:14px 18px 0;padding:14px;border-radius:16px;background:var(--soft)}.val[hidden]{display:none}
+.val .vh{display:flex;align-items:center;justify-content:space-between;gap:10px}.val .vh b{font-size:15px}
+.vtag{font-size:12px;font-weight:800;border-radius:99px;padding:4px 10px;background:var(--card);color:var(--mut);white-space:nowrap}.vtag.go{background:var(--ok);color:#fff}.vtag.mb{background:var(--midb);color:var(--mid)}
+.vrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.vrow div{background:var(--card);border-radius:12px;padding:9px 10px;line-height:1.2}.vrow div.hl{box-shadow:inset 0 0 0 2px var(--ink)}
+.vrow small{display:block;font-size:11px;font-weight:700;color:var(--mut)}.vrow b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.val p{margin:10px 0 0;font-size:12px;color:var(--mut);line-height:1.4}.val a{color:inherit}
+.ract{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 18px 0}
+.ract .sug{margin:0;padding:0;border:0;font-size:13px;flex:1 1 200px;color:var(--ink)}.ract .sug[hidden]{display:none}
+.ract .lnk{background:none;border:0;padding:0;min-height:0;font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:inherit}
+.shr{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border-radius:99px;font-size:14px;background:var(--ink);color:var(--bg);margin-left:auto}.shr svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pq{margin:12px 18px 16px;font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}.pq:empty{display:none}.pq i{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}.pq.w i{background:#e8890c}
+.report>.rh{display:none}
+details.grades{padding:4px 18px}details.grades summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center;gap:8px}details.grades .basis{font-size:12px;color:var(--mut);font-weight:700}
+.acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}.acc[hidden]{display:none}
+.acc div{background:var(--soft);border-radius:12px;padding:8px 10px;line-height:1.2}.acc small{display:block;font-size:11px;font-weight:700;color:var(--mut)}.acc b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.acc p{grid-column:1/-1;margin:0;font-size:12px;color:var(--mut)}
+
+/* ---------- three stages: 1 add a card · 2 adjust · 3 report ---------- */
+main .wrap{grid-template-columns:minmax(0,1fr)!important;max-width:600px;margin:0 auto}
+.steps{display:none;align-items:center;gap:4px;background:var(--soft);border-radius:99px;padding:3px}
+.steps button{min-height:34px;padding:0 14px;border-radius:99px;background:none;font-size:14px;font-weight:700;color:var(--mut)}
+.steps button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.steps .nw{width:34px;padding:0;display:grid;place-items:center;color:var(--ink)}.steps .nw svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+body[data-stage="2"] .steps,body[data-stage="3"] .steps{display:flex}
+body[data-stage] .add{display:none!important}
+body[data-stage="1"] .res,body[data-stage="3"] .cardbox{display:none!important}
+body[data-stage="2"] .res{display:none!important}
+body[data-stage="1"] .cardbox{background:none;border:0;box-shadow:none}
+body[data-stage="1"] main{min-height:calc(100svh - 120px);display:flex;flex-direction:column;justify-content:center}body[data-stage="1"] main>.wrap{width:100%;box-sizing:border-box}
+body[data-stage="1"] #stage{min-height:min(62svh,520px)}
+.gonext{display:none;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:14px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:800}
+.gonext svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+body[data-stage="2"] .gonext{display:flex}
+.res>.score{margin-top:0}
+.score .dmap{padding:16px 16px 4px}
+.score .idc{padding:12px 18px 14px;margin:0;border-bottom:1px solid var(--ln)}
+.score .idb{display:block}.score #idimg{display:none}.score .idh{display:none}
+.score #idname{font-size:20px;letter-spacing:-.02em;margin:0 0 2px}
+#score #iddl{display:block;margin:2px 0 6px;font-size:14px;color:var(--mut);font-weight:600}#score #iddl dt{display:none}#score #iddl dd{margin:0;font-weight:600;display:inline}#score #iddl dd+dt+dd::before{content:'·';margin:0 7px}.score .dmap .pair figure.on canvas{box-shadow:none}.score .idc .fix{font-size:13px}
+.score .rhd{padding-top:16px}
+.box.report{display:none!important}
+.dmap figure{cursor:pointer}
+
+/* ---------- no tabs: report → "Adjust" link; editor is full screen ---------- */
+.steps{background:none;padding:0}.steps .nw{background:var(--soft)}
+body[data-stage="3"] .steps{display:flex}body[data-stage="2"] .steps{display:none}
+.nw2{display:none;flex:none;width:44px;height:44px;min-height:44px;padding:0;margin-left:auto;border-radius:50%;background:var(--soft);color:var(--ink);place-items:center}.nw2 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.adj{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px auto 0;min-height:40px;padding:0 16px;border-radius:99px;background:var(--soft);color:var(--ink);font-size:14px;font-weight:800}
+.adj svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+body[data-stage="1"] header,body[data-stage="2"] header{display:none}
+body[data-stage="1"] main{min-height:100svh}
+body[data-stage="1"] .cardbox{padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))!important}
+body[data-stage="1"] #stage{min-height:calc(100svh - 80px)}
+body[data-stage="1"] #empty .ew::before{content:'Centering.';display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;color:var(--ink);margin-bottom:22px}
+body[data-stage="2"]{overflow:hidden;overscroll-behavior:none}
+body[data-stage="2"] main .wrap{max-width:none;padding:0}
+body[data-stage="2"] .cardbox{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;gap:8px;margin:0;border:0;border-radius:0!important;box-shadow:none;background:var(--bg);padding:max(10px,env(safe-area-inset-top)) 8px max(10px,env(safe-area-inset-bottom))!important;overflow:hidden}
+body[data-stage="2"] .cardbox .top{margin:0;flex:none;flex-wrap:nowrap}body[data-stage="2"] .nw2{display:grid}
+body[data-stage="2"] .sides{min-width:0;overflow-x:auto}
+body[data-stage="2"] #imgbox{flex:1 1 0;min-height:0;display:flex;flex-direction:column;margin:0;padding:6px}
+body[data-stage="2"] #stage{flex:1 1 0;min-height:0!important;align-items:center;overflow:hidden}
+body[data-stage="2"] #dock,body[data-stage="2"] #dock.off{flex:none;display:flex!important;align-items:center;min-height:64px;padding:6px 0 0}
+body[data-stage="2"] #dock>.dk{flex:1}
+body[data-stage="2"] #dock.off::before{content:'Drag a tab to move a line · tap it to fine-tune';flex:1;text-align:center;font-size:13px;font-weight:600;color:var(--mut)}
+body[data-stage="2"] #under{display:none!important}
+body[data-stage="2"] .gonext{margin:0;flex:none}
+/* ---------- defects: one shape per category, colour per severity ---------- */
+.dic{display:inline-grid;place-items:center;width:22px;height:22px;flex:none}.dic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sev-light{color:#d9a21b}.sev-moderate{color:#e8890c}.sev-heavy{color:#d4472a}
+.sgp li.dfi{cursor:pointer;gap:12px;padding:6px 0}.sgp li.dfi i{display:none}
+.sgp li.dfi canvas{width:48px;height:48px;border-radius:10px;flex:none;background:var(--soft)}
+.sgp li.dfi .dnm{display:flex;flex-direction:column;line-height:1.25}.sgp li.dfi .dnm em{font-style:normal;font-size:12px;color:var(--mut);font-weight:700}
+.sgp li.dfi small{display:flex;align-items:center;gap:6px}
+.sgp li.dfi:active{opacity:.7}
+.dlg{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;font-weight:700;color:var(--mut)}.dlg span{display:inline-flex;align-items:center;gap:4px}.dlg .dic{width:16px;height:16px}.dlg .dic svg{width:15px;height:15px}
+.dv{position:fixed;inset:0;z-index:70;display:grid;place-items:end center}.dv[hidden]{display:none}
+.dvbd{position:absolute;inset:0;background:rgba(10,10,12,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .2s}
+.dvs{position:relative;width:min(100%,460px);background:var(--card);border-radius:24px 24px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom));animation:up .24s cubic-bezier(.2,.8,.2,1)}
+@media(min-width:700px){.dv{place-items:center}.dvs{border-radius:24px}}
+.dvx{position:absolute;top:10px;right:10px;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:20px;z-index:1}
+#dvc{display:block;width:100%;aspect-ratio:1;border-radius:16px;background:#111;touch-action:pan-y}
+.dvt{display:flex;align-items:center;gap:12px;margin-top:12px}.dvt .dic{width:30px;height:30px}.dvt .dic svg{width:26px;height:26px}
+.dvt b{display:block;font-size:17px}.dvt small{font-size:13px;color:var(--mut);font-weight:600}
+.dvnav{display:flex;align-items:center;justify-content:space-between;margin-top:12px}.dvnav button{width:48px;height:44px;min-height:44px;padding:0;border-radius:12px;background:var(--soft);color:var(--ink);font-size:24px}.dvnav button:disabled{opacity:.3}.dvnav span{font-size:13px;font-weight:700;color:var(--mut)}
+
+/* ---------- editor v3: one Front/Back switch, image edge to edge, fine-tune shares the bottom slot ---------- */
+body[data-stage="2"] .cardbox{gap:6px;padding:max(8px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom))!important}
+body[data-stage="2"] .cardbox .top{padding:0 8px}
+body[data-stage="2"] .sides{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%;padding:3px;border-radius:16px;background:var(--soft);overflow:visible}
+body[data-stage="2"] .st2{border:0;border-radius:13px;background:transparent;box-shadow:none;min-width:0}
+body[data-stage="2"] .st2.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+body[data-stage="2"] .tile{flex:1;min-width:0;height:46px;padding:4px 8px 4px 5px;gap:9px;font-size:15px}
+body[data-stage="2"] .tile .th{width:27px;height:38px;border-radius:4px}
+body[data-stage="2"] .tile.empty .th{border-width:1.5px}body[data-stage="2"] .tile.empty .th::after{font-size:17px}
+body[data-stage="2"] .tile .tl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-stage="2"] .rp{width:34px;height:34px;min-height:34px;margin:0 6px 0 0;border-radius:10px}.rp svg{width:17px;height:17px}
+body[data-stage="2"] #imgbox{background:none;padding:0;border-radius:0}
+body[data-stage="2"] .tbar{padding:0 8px 4px}body[data-stage="2"] .tbar .dk{background:transparent;box-shadow:none}body[data-stage="2"] .tbar .dk .ic{min-height:46px}
+body[data-stage="2"] #stage{padding:0!important;border-radius:0}
+body[data-stage="2"] #cv{border-radius:0}
+body[data-stage="2"] #dock,body[data-stage="2"] #dock.off{display:none!important}
+body[data-stage="2"] #dock:not(.off){display:flex!important;position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:31;min-height:56px;padding:0;background:var(--bg)}
+body[data-stage="2"] #dock.off::before{content:none}
+body[data-stage="2"] .gonext{margin:0 8px;width:auto;min-height:56px}
+
+#msg{position:fixed;left:12px;right:12px;top:max(10px,env(safe-area-inset-top));z-index:65;margin:0 auto!important;max-width:560px;padding:12px 14px;border-radius:14px;background:var(--card);color:var(--ink);border:1px solid var(--ln);box-shadow:0 6px 20px rgba(0,0,0,.14);font-size:14px;line-height:1.4}
+#msg:empty{display:none}#msg.err{color:var(--low)}
+
+/* report: photo quality under the pictures, Adjust as a pill at the top right of the grade */
+.score .dmap .pq{justify-content:center;margin:10px 0 0;text-align:center}
+
+
+/* ---------- loading without seeing through; tighter header; report top row; damage rows ---------- */
+#ld{background:var(--bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#ld p{color:var(--ink)!important}
+header .wrap{padding-block:14px 6px}header .wrap+.wrap{padding-block:0}
+.res{gap:12px}
+.score .rtop{display:flex;flex-direction:column;gap:10px;padding:14px 16px 0}
+.score .rtop .pq{margin:0;justify-content:center}
+.score .rtop .adj{width:100%;margin:0;min-height:46px;border-radius:14px;font-size:15px}
+.score .dmap{padding-top:12px}
+.sgp li.dfi{gap:14px;padding:8px 0}
+.sgp li.dfi .dzw{position:relative;flex:none;width:56px;height:56px}
+.sgp li.dfi .dzw canvas{width:56px;height:56px;border-radius:12px}
+.sgp li.dfi .zb{position:absolute;right:-5px;bottom:-5px;width:24px;height:24px;border-radius:50%;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.25);display:grid;place-items:center;color:var(--ink)}
+.sgp li.dfi .zb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.sgp li.dfi .dnm{font-size:15px;gap:3px}
+.sgp li.dfi .dnm em{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);font-weight:700}
+.sgp li.dfi .dnm em .dic{width:16px;height:16px}.sgp li.dfi .dnm em .dic svg{width:15px;height:15px}
+
+.dvno{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:12px;background:transparent;border:1.5px solid var(--ln);color:var(--ink);font-size:15px;font-weight:700}
+
+/* ---------- camera scanner (layout after HoloDex: level tracks around a rounded camera panel) ---------- */
+#escan{display:inline-flex;align-items:center;justify-content:center;gap:10px}#escan svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.loglink{display:block;margin:18px auto 0;min-height:40px;padding:0 16px;border-radius:99px;background:var(--soft);color:var(--ink);font-size:14px;font-weight:700}.loglink[hidden]{display:none}
+.scan{position:fixed;inset:0;z-index:80;background:#141417;color:#fff;display:flex;flex-direction:column;gap:12px;padding:max(8px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overscroll-behavior:none;touch-action:none;font-family:inherit}.scan[hidden]{display:none}
+.sc-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:46px}
+.sc-x{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center}.sc-x svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.sc-brand{text-align:center;font-size:21px;font-weight:800;letter-spacing:-.03em}.sc-brand span{color:var(--acc)}
+.sc-steps{display:flex;gap:5px;justify-content:flex-end}.sc-steps span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}.sc-steps .on{background:#4f8ff7;width:18px;border-radius:4px}.sc-steps .done{background:#5fd39a}
+.sc-stage{flex:1 1 0;min-height:0;display:grid;grid-template-columns:10px minmax(0,1fr) 10px;grid-template-rows:10px minmax(0,1fr) 10px;gap:8px}
+.lvl{position:relative;border-radius:99px;background:#26262b;overflow:hidden}
+.lvl::after{content:'';position:absolute;background:rgba(255,255,255,.55)}
+.lvl b{position:absolute;border-radius:99px;background:linear-gradient(90deg,#e5484d,#a855f7);transition:left .12s linear,top .12s linear}
+.lvl-h{grid-column:2}.lvl-h.t{grid-row:1}.lvl-h.b{grid-row:3}.lvl-h::after{left:50%;top:1px;bottom:1px;width:2px;margin-left:-1px}.lvl-h b{top:0;bottom:0;width:34%;left:33%}
+.lvl-v{grid-row:2;justify-self:stretch;margin:12% 0}.lvl-v.l{grid-column:1}.lvl-v.r{grid-column:3}.lvl-v::after{top:50%;left:1px;right:1px;height:2px;margin-top:-1px}.lvl-v b{left:0;right:0;height:34%;top:33%;background:linear-gradient(180deg,#e5484d,#a855f7)}
+.scan.level .lvl b{background:#4f8ff7}
+.lvl.off b{opacity:.0}.lvl.off::after{opacity:.25}
+.sc-view{grid-column:2;grid-row:2;position:relative;overflow:hidden;border-radius:26px;background:#d9d9dc}
+.sc-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#1c1c20;z-index:0}
+.sc-frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:63/88;height:76%;max-width:86%;border-radius:16px;z-index:1;outline:200vmax solid rgba(20,20,23,.28);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.sc-frame i{position:absolute;width:30px;height:30px;border:4px solid #fff;transition:border-color .2s}
+.sc-frame .tl{left:-3px;top:-3px;border-right:0;border-bottom:0;border-top-left-radius:16px}.sc-frame .tr{right:-3px;top:-3px;border-left:0;border-bottom:0;border-top-right-radius:16px}
+.sc-frame .bl{left:-3px;bottom:-3px;border-right:0;border-top:0;border-bottom-left-radius:16px}.sc-frame .br{right:-3px;bottom:-3px;border-left:0;border-top:0;border-bottom-right-radius:16px}
+.scan.found .sc-frame i{border-color:#4f8ff7}
+.sc-nocam{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:#1c1c20}.sc-nocam[hidden]{display:none}.sc-nocam p{margin:0;color:rgba(255,255,255,.75);max-width:260px;line-height:1.45;font-size:15px}
+.sc-nocam .big{min-height:52px;padding:0 26px;border-radius:14px;background:#4f8ff7;color:#fff;font-size:16px;font-weight:800}
+.sc-msg{padding:14px 16px;border-radius:18px;background:#1f1f24;text-align:center;line-height:1.4}.sc-msg b{display:flex;align-items:center;justify-content:center;gap:6px;font-size:17px;margin-bottom:4px}.sc-em{font-size:18px}.sc-msg>span{font-size:14px;color:rgba(255,255,255,.75)}
+.sc-bot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.sc-link{justify-self:start;background:none;color:rgba(255,255,255,.75);font-size:15px;font-weight:700;min-height:44px;padding:0 4px}.sc-link[hidden]{visibility:hidden;display:block}
+.shutter{position:relative;width:78px;height:78px;min-height:78px;padding:0;border-radius:50%;background:none}
+.shutter svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.shutter circle{fill:none;stroke-width:3.5}.shutter .rg{stroke:#4f8ff7}.shutter .rp{stroke:#fff;stroke-dasharray:182;stroke-dashoffset:182;stroke-linecap:round}
+.shutter i{position:absolute;inset:8px;border-radius:50%;background:#fff;transition:transform .1s}.shutter:active i{transform:scale(.92)}
+.sc-review{position:absolute;inset:0;z-index:3;background:rgba(14,14,17,.97);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));animation:fade .2s}.sc-review[hidden]{display:none}
+.sc-rv{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.sc-rv h3{font-size:26px;letter-spacing:-.02em;margin:0}.sc-sub{margin:6px 0 0;color:rgba(255,255,255,.7);font-size:16px}.sc-sub:empty{display:none}
+.sc-pic{margin-top:22px;display:flex;flex-direction:column;align-items:center;gap:10px}.sc-pic img{width:min(56vw,240px);max-height:40vh;object-fit:contain;border-radius:10px;background:#d9d9dc;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.4)}.sc-pic span{font-size:15px;color:rgba(255,255,255,.85);font-weight:600}
+.sc-verdict{margin:14px auto 0;max-width:320px;font-size:14px;line-height:1.45;color:rgba(255,255,255,.75);display:flex;gap:9px;align-items:flex-start;justify-content:center;text-align:left}
+.sc-verdict::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px}
+.sc-verdict.good::before{background:#3fbf7f}.sc-verdict.meh::before{background:#e3a21a}.sc-verdict.bad::before{background:#e5484d}.sc-verdict:empty{display:none}
+.sc-act{display:grid;gap:6px;padding-top:16px}.sc-act [hidden]{display:none}
+.sc-act .big{width:100%;min-height:56px;border-radius:16px;background:#4f8ff7;color:#fff;font-size:17px;font-weight:800}
+.sc-act .big.warn{background:#2a2a30;color:#fff}
+.sc-back{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;background:none;color:#fff;font-size:16px;font-weight:700}.sc-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sc-back.prim{min-height:56px;border-radius:16px;background:#4f8ff7}.sc-act .big.warn+.sc-back.prim{order:-1}
+/* ---------- grading log ---------- */
+.logv{display:none}
+body[data-stage="4"] .logv{display:block}body[data-stage="4"] .res,body[data-stage="4"] .cardbox{display:none!important}body[data-stage="4"] header{display:none}
+.lgh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:max(10px,env(safe-area-inset-top)) 4px 0}.lgh h2{text-align:center;font-size:18px;margin:0}
+.lgb{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--soft);display:grid;place-items:center;color:var(--ink)}.lgb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.lgc{margin:18px 6px 10px;font-size:20px;font-weight:800;letter-spacing:-.01em}.lgc small{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-top:4px;letter-spacing:0}
+.lgl{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lgi{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border-radius:18px;background:var(--card);border:1px solid var(--ln);cursor:pointer}
+.lgi img{width:56px;height:78px;object-fit:cover;border-radius:6px;background:var(--soft)}
+.lgi .lt{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lgi .ls{font-size:12px;color:var(--mut);font-weight:600;margin-top:1px}
+.lgbar{height:6px;border-radius:3px;background:var(--soft);margin:8px 0 6px;overflow:hidden}.lgbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#e3b341,#7cc4a0 55%,#4f8ff7);transition:width .6s}
+.lgi.proc .lgbar i{background-size:200% 100%;animation:lgp 1.4s linear infinite}@keyframes lgp{from{background-position:200% 0}to{background-position:0 0}}
+.lgst{display:flex;gap:10px;font-size:11px;font-weight:700;color:var(--mut)}.lgst span.ok{color:var(--ink)}.lgst span.ok::before{content:'✓ ';color:var(--ok)}
+.lgg{display:grid;place-items:center;min-width:52px;padding:6px 8px;border-radius:12px;background:var(--soft);text-align:center;line-height:1.1}.lgg small{font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.06em}.lgg b{font-size:20px;font-weight:800}
+.lgg.g10 b{color:var(--ok)}.lgg.g9 b{color:light-dark(#0e7c66,#38c9a6)}.lgg.g8 b{color:var(--mid)}.lgg.glo b{color:var(--low)}
+.lgi.opening{opacity:.6;pointer-events:none}.lge{padding:30px 10px;text-align:center;color:var(--mut)}
+
+
+/* report order: 1 card name · 2 pictures · 3 adjust */
+.score .idc{border-bottom:0;padding:18px 18px 2px}
+.score #idfix{display:none}.score #idname{cursor:pointer}
+.score .rtop{padding:12px 16px 16px;border-bottom:1px solid var(--ln)}
+.score .dmap{padding-top:10px}
+
+/* report bottom: no share, no settings/standards boxes; company grades inside the report with a standards sheet */
+#share{display:none!important}body[data-stage="2"] #toast{top:calc(max(8px,env(safe-area-inset-top)) + 118px)}details.box.more{display:none!important}
+.score .ract{padding-bottom:6px}
+.cos{margin:10px 18px 18px;padding-top:14px;border-top:1px solid var(--ln)}
+.cos h4{margin:0 0 6px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);display:flex;gap:8px;align-items:baseline}.cos h4 .basis{text-transform:none;letter-spacing:0;font-weight:700}
+.cos .gr{padding:12px 0;border-bottom:1px solid var(--ln)}.cos .gr:last-child{border-bottom:0}
+.gsl{background:none;border:0;padding:0;min-height:0;margin-top:6px;font:inherit;font-size:13px;font-weight:800;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.gss h3{margin:4px 48px 4px 0;font-size:19px}.gsi{margin:0 0 12px;font-size:13px;color:var(--mut)}
+.gss table{width:100%;border-collapse:collapse;font-size:14px}.gss th{text-align:left;font-size:12px;color:var(--mut);font-weight:800;padding:6px 0;border-bottom:1px solid var(--ln)}.gss td{padding:9px 0;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
+.gsn{margin:12px 0 0;font-size:13px;color:var(--mut);line-height:1.45}.gss-src{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:var(--ink)}
+.gss{max-height:84vh;overflow:auto}.gsc{padding:14px 0 4px;border-top:1px solid var(--ln)}.gsc:first-child{border-top:0;padding-top:4px}.gsc h4{margin:0 0 4px;font-size:16px}
+.gsall{display:block;margin:12px auto 0;font-size:14px}
+
+/* header buttons with labels */
+header .wrap:first-child{flex-wrap:nowrap}@media(max-width:430px){body[data-stage="3"] header h1{font-size:22px}body[data-stage="3"] .steps .nw.tx{padding:0 10px 0 8px;font-size:12.5px;gap:5px}body[data-stage="3"] .steps .nw.tx svg{width:14px;height:14px}}.steps{gap:6px;flex:none}.steps .nw.tx{width:auto;padding:0 12px 0 10px;gap:6px;display:inline-flex;align-items:center;font-size:13px;font-weight:700;white-space:nowrap;min-height:36px}.steps .nw.tx svg{width:16px;height:16px}
+/* grade ring: centre "PSA" (letter spacing adds space after the last letter) */
+.ring small{text-indent:.12em}.ring .rv2{justify-items:center}
+/* companies: one grid for every row, no highlight */
+.cos .gr,.cos .gr.psa{display:grid;grid-template-columns:52px minmax(0,1fr) 92px;align-items:center;gap:12px;background:none;border-radius:0;margin:0;padding:12px 0;border-top:0;border-bottom:1px solid var(--ln)}
+.cos .gr.psa .nm{font-size:17px}.cos .gr .nm{width:auto}.cos .gr .pill{min-width:0;width:92px}
+.cos .gr:last-child{border-bottom:0}
+.cos .gsall{display:block;margin:0;padding-top:14px;border-top:1px solid var(--ln);width:100%;text-align:left;text-decoration:none}.cos .gsall span{text-decoration:underline;text-underline-offset:3px}
 </style>
 <main><div class="wrap">
 <section class="box cardbox" aria-label="Card">
@@ -215,7 +494,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
       <button id="hRedo" class="ic" disabled aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span>Redo</span></button>
     </div>
   </div>
-  <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="eup">Scan card</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Photo library, camera or files · <a href="#" id="samp">try a sample card</a></p></div></div></div>
+  <div id="stage"><div id="ld" hidden><div class="lc"><div class="lcard"><i class="f"></i><i class="b"></i></div><p id="ldt">Importing listing…</p></div></div><canvas id="cv" tabindex="0" aria-label="Card with edge and border lines. Drag the tabs to adjust."></canvas><div id="empty"><div class="ew"><span class="eic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M3 8V5a2 2 0 0 1 2-2M21 8V5a2 2 0 0 0-2-2M3 16v3a2 2 0 0 0 2 2M21 16v3a2 2 0 0 1-2 2"/></svg></span><button class="big" id="escan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8.5" y="7" width="7" height="10" rx="1.2"/></svg>Scan with camera</button><button class="sec" id="eup">Upload photos</button><button class="sec" id="elnk">Import link</button><p class="mut eh" id="ehint">Front and back, guided step by step · <a href="#" id="samp">try a sample card</a></p><button class="loglink" id="openlog" hidden></button></div></div></div>
   <div class="dock" id="dock" role="toolbar" aria-label="Card controls">
     <div class="dk nud" id="dkNudge" hidden>
       <div class="nl" id="flab"></div>
@@ -228,11 +507,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
   </div>
   </div>
   <div class="under" id="under"><p class="hint" id="hint">Drag a tab to move a line.</p></div>
-  <div class="score" id="score" hidden>
-  <div class="psab" id="cand"><div class="pg"><small>PSA</small><b id="candg">–</b></div><div class="pt"><b id="candt"></b><span id="candp"></span><p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add to To Grade</button></p></div></div>
-    <div class="chips" id="chips"></div>
-    <div class="whb" id="whb" hidden></div>
-  </div>
+  <button class="gonext" id="toReport">See grade report<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
 </section>
 
 <style>
@@ -316,7 +591,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .note{font-size:13px;color:var(--mut);margin:0 0 12px}
 </style>
 <section class="res" aria-label="Results">
-  <div class="box report">
+  <div class="score" id="score" hidden>
     <div class="idc" id="idc">
       <div class="idh"><span class="eyebrow">Card details</span><span class="idst" id="idst"></span></div>
       <div class="idb"><canvas id="idimg" aria-hidden="true"></canvas><div class="idv"><h3 id="idname">Scan or upload the front</h3><dl id="iddl"></dl><p id="idmsg" class="mut"></p>
@@ -331,16 +606,33 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
         <datalist id="stamplist"><option value="Pokémon Center"><option value="Prerelease"><option value="Staff"><option value="1st Edition"><option value="Winner"><option value="Pokémon League"></datalist>
         <div class="w2 fb"><button type="submit" class="sv">Save details</button><button type="button" id="idcancel">Cancel</button></div>
       </form>
+      
     </div>
+    <div class="dmap" id="dmap"><div class="pair"><figure id="pf"><canvas></canvas><button class="fup" id="fupf" hidden>Upload front</button><figcaption><b>Front</b><span></span></figcaption></figure><figure id="pb"><canvas></canvas><button class="fup" id="fupb" hidden>Upload back</button><figcaption><b>Back</b><span></span></figcaption></figure></div></div>
+    <div class="dlg" id="dlg"></div>
+
+    <div class="rtop"><p class="pq" id="pq"></p><button class="adj" id="toAdjust"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Adjust lines and corners</button></div>
+    <div class="rhd">
+      <div class="ring" id="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" class="rt"/><circle cx="32" cy="32" r="28" class="rf" id="ringf"/></svg><div class="rv2"><small>PSA</small><b id="estG">–</b></div></div>
+      <div class="rtx"><span class="eyebrow" id="estK">Estimated grade</span><h3 id="estT"></h3><p id="estP"></p></div>
+    </div>
+    <div class="oth" id="estO"></div>
+    <div class="subs" id="subs"><button class="sg" data-k="c" aria-expanded="false" aria-controls="sgp-c"><span>Centering</span><span class="bar"><i></i></span><span class="v"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sgp" id="sgp-c" hidden><div class="chips" id="chips"></div><div class="sgl"></div></div><button class="sg" data-k="co" aria-expanded="false" aria-controls="sgp-co"><span>Corners</span><span class="bar"><i></i></span><span class="v"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sgp" id="sgp-co" hidden><div class="sgl"></div></div><button class="sg" data-k="ed" aria-expanded="false" aria-controls="sgp-ed"><span>Edges</span><span class="bar"><i></i></span><span class="v"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sgp" id="sgp-ed" hidden><div class="sgl"></div></div><button class="sg" data-k="su" aria-expanded="false" aria-controls="sgp-su"><span>Surface</span><span class="bar"><i></i></span><span class="v"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sgp" id="sgp-su" hidden><div class="sgl"></div></div></div>
+    <div class="val" id="val" hidden></div>
+    <div class="ract">
+      <p class="sug" id="cands" hidden><span id="candst"></span> <button class="lnk" id="tgAdd">Add it to To Grade</button></p>
+      <button class="shr" id="share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share report</button>
+    </div>
+    <div class="cos"><h4>By grading company<span class="basis" id="basis"></span></h4><div id="gl"></div><button type="button" class="gsl gsall"><span>See grading standards</span></button></div>
+  </div>
+
+  <div class="box report">
     <div class="rh"><div><span class="eyebrow">Centering report</span><h2 id="verdict">Add the front of your card</h2><p id="vsub" class="mut"></p></div><span class="conf" id="conf"></span></div>
     
-    <div class="pair"><figure id="pf"><canvas></canvas><button class="fup" id="fupf" hidden>Upload front</button><figcaption><b>Front</b><span></span></figcaption></figure><figure id="pb"><canvas></canvas><button class="fup" id="fupb" hidden>Upload back</button><figcaption><b>Back</b><span></span></figcaption></figure></div>
-  </div>
-  <div class="box grades">
-    <h2>Centering grade by service<span class="basis" id="basis"></span></h2>
-    <div id="gl"></div>
+
   </div>
   <div class="box mine" id="mine"><h2>My cards</h2>
+    <div class="acc" id="acc" hidden></div>
         <div class="flt" id="flt" role="group" aria-label="Show"></div>
     <div id="mlist"></div>
   </div>
@@ -348,6 +640,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
     <div class="opts">
       <label>Card size<select id="osz"><option value="std">Standard 63 × 88</option><option value="small">Small 59 × 86</option></select></label>
       <label>Card type<select id="oct"><option value="tcg">TCG</option><option value="sports">Sports</option></select></label>
+      <label>Grading cost per card<input id="ofee" inputmode="decimal" size="6"></label>
       <label>Measure<select id="omt"><option value="avg">Along whole side</option><option value="worst">Strict: worst point</option></select></label>
     </div>
   </details>
@@ -355,6 +648,12 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
     <p class="note">The wider border's share of two opposite borders. Front and back are judged separately; the worse direction counts.</p>
     <div class="std" id="std"></div>
   </details>
+</section>
+
+<section class="logv" id="logv" aria-label="Grading log">
+  <div class="lgh"><button type="button" class="lgb" id="logback" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><h2>Grading log</h2><span></span></div>
+  <p class="lgc" id="logc"></p>
+  <ul class="lgl" id="logl"></ul>
 </section>
 </div></main>
 
@@ -385,8 +684,6 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .idt{flex:1;display:flex;flex-direction:column;line-height:1.3}
 .idt b{font-size:18px}.idt span{font-size:13px}
 
-#scan{position:fixed;inset:0;z-index:50;background:#000;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#scan[hidden]{display:none}
 #vid,#sov{position:absolute;inset:0;width:100%;height:100%}
 #vid{object-fit:cover}
 .stop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) 14px 12px}
@@ -404,9 +701,6 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .mc .rg[hidden]{display:none}
 .mfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--ln);margin-top:4px;font-size:13px}
 </style>
-<div id="scan" hidden role="dialog" aria-label="Card scanner"><video id="vid" playsinline muted autoplay></video><canvas id="sov"></canvas><div id="sflash"></div>
-  <div class="stop"><button id="sx" aria-label="Close scanner">×</button><span id="sside">Front</span></div>
-  <div class="sbot"><p id="smsg">Starting camera…</p><div class="prog"><i id="sprog"></i></div><button id="shot" aria-label="Capture now"></button></div></div>
 <script src="centering-core.js"></script>
 <script>
 {
@@ -415,7 +709,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const store={get(k,d){try{const v=localStorage.getItem('cc.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cc.'+k,JSON.stringify(v))}catch(e){}}};
 // The proxy is fixed here in code (not editable in the page). See worker.js / PROXY.md.
 const PROXY='https://card-proxy.pedromplsilva.workers.dev';
-const cfg={size:store.get('size','std'),method:store.get('m2','avg'),ctype:store.get('ctype','tcg'),proxy:PROXY};
+const cfg={size:store.get('size','std'),method:store.get('m2','avg'),ctype:store.get('ctype','tcg'),proxy:PROXY,fee:store.get('fee',25)};
 try{localStorage.removeItem('cc.proxy')}catch(e){}
 const S={f:{},b:{}};let cur='f',sel=null,zoom=null,corners=false,drag=null;
 const cv=$('#cv'),cx=cv.getContext('2d'),vert=s=>s==='L'||s==='R';
@@ -443,8 +737,19 @@ function analyse(side,opts={}){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null
 function setSource(side,el,sample,o={}){try{forgetSide(side)}catch(e){}const{c,D}=el&&el.D?el:toData(el);
   // a card back put on the front: recognise it (blue border, Poké Ball) and file it under Back instead
   if(side==='f'&&!o.keep){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).back){const had=!!S.b.src;Object.assign(S.b,{src:c,D,sample:!!sample,live:!!o.live});touched.b.clear();AIB.b=null;forgetSide('b');setResult('b',r);S.b.whAI=null;setTimeout(()=>aiBorders('b'),0);setTimeout(()=>aiWhitening('b'),400);
-    toast(`This photo matches the back of a Pokémon card, so it was moved to the Back section${had?' (replacing the previous back)':''}.`);return'b'}}
+    void 0;return'b'}}
+  // a card front put on the back while the front is still empty: file it under Front
+  if(side==='b'&&!o.keep&&!S.f.src){let r=o.pre||null;if(!r)try{r=CC.analyze(D,{size:cfg.size,live:!!o.live})}catch(e){}if(r&&CC.backScore(r).front){void 0;return setSource('f',{c,D},sample,{...o,pre:r,keep:true})}}
   if(side==='f'){S.ident=null;savedId=null;$('#idform')&&($('#idform').hidden=true)}Object.assign(S[side],{src:c,D,sample:!!sample,live:!!o.live});if(o.pre){S[side].tok=(S[side].tok||0)+1;S[side].pendC=null;setResult(side,o.pre)}else analyse(side);S[side].whAI=null;setTimeout(()=>aiBorders(side),0);setTimeout(()=>aiWhitening(side),400);if(side==='f'){if(idAvail())idWait=true;setTimeout(()=>autoId(),0)}return side}
+
+// ---------- front and back always end up on the right side ----------
+function sideOf(side){const r=S[side].r;if(!r)return null;if(r._bs===undefined){try{r._bs=CC.backScore(r)}catch(e){r._bs=null}}const b=r._bs;return!b?null:b.back?'back':b.front?'front':null}
+function swapSides(){const a=S.f;S.f=S.b;S.b=a;const t=touched.f;touched.f=touched.b;touched.b=t;const ab=AIB.f;AIB.f=AIB.b;AIB.b=ab;S.f.tok=(S.f.tok||0)+1;S.b.tok=(S.b.tok||0)+1;
+  HIST.length=0;hix=-1;histUI();S.ident=null;savedId=null;idJob++;$('#idform')&&($('#idform').hidden=true);if(S.f.src&&idAvail()){idWait=true;setTimeout(()=>autoId(),0)}}
+function fixSides(){const f=sideOf('f'),b=S.b.src?sideOf('b'):null;
+  if(f==='back'&&(!S.b.src||b==='front')){swapSides();void 0;cur=S.f.src?'f':'b';render(true);return true}
+  if(!S.f.src&&b==='front'){swapSides();void 0;cur='f';render(true);return true}
+  return false}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;requestAnimationFrame(()=>el.classList.add('on'));clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('on');setTimeout(()=>el.hidden=true,300)},6000)}
 // AI second opinion on where the card is: the four corners of the card itself (not the sleeve, toploader or slab).
 // Used when the photo is hard (holders, hands, dim light): if it disagrees with the local finder, its outline wins after the
@@ -466,15 +771,18 @@ async function locateAndMeasure(c,D,o){const[r0,loc]=await Promise.all([runAnaly
       if(ch&&ch.support>=.45)try{r=await runAnalyze(D,{size:cfg.size,corners:ch.c});r.byAI=true}catch(e){r=r0}}
     if(r)r.holder=loc.holder}
   return r}
-async function loadSource(side,el,o={}){const{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Finding the card…');else $('#ldt').textContent='Finding the card…';let r=null;try{r=await locateAndMeasure(c,D,o)}catch(e){}if(own)loading(false);
+async function loadSource(side,el,o={}){const job=impJob,{c,D}=toData(el);const own=$('#ld').hidden;if(own)loading('Finding the card…');else $('#ldt').textContent='Finding the card…';let r=null;try{r=await locateAndMeasure(c,D,o)}catch(e){}if(own)loading(false);
+  if(job!==impJob)return side; // a new card was started meanwhile
   return setSource(side,{c,D},false,{...o,pre:r})}
 function loading(t){const el=$('#ld');if(t){$('#ldt').textContent=t;el.hidden=false;$('#stage').style.minHeight=Math.max(320,$('#stage').offsetHeight)+'px'}else{el.hidden=true;$('#stage').style.minHeight=''}}
-function loadBlob(blob,side,o={}){if(!blob)return Promise.resolve();return new Promise(done=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=async()=>{try{side=await loadSource(side,im,o);URL.revokeObjectURL(u);zoom=null;sel=null;if(corners)setCorners(false);corners=false;if(side!==cur)setSide(side);else render(true);guessCorners(side)}finally{done()}};im.onerror=()=>{say('That file could not be read as an image.',1);done()};im.src=u})}
-function say(t,err){const m=$('#msg');m.textContent=t;m.classList.toggle('err',!!err)}
+function loadBlob(blob,side,o={}){if(!blob)return Promise.resolve();return new Promise(done=>{const u=URL.createObjectURL(blob),im=new Image();im.onload=async()=>{const job=impJob;try{side=await loadSource(side,im,o);if(job!==impJob)return;if(!o.keep&&fixSides())side=cur;URL.revokeObjectURL(u);zoom=null;sel=null;if(corners)setCorners(false);corners=false;if(side!==cur)setSide(side);else render(true);guessCorners(side)}finally{done()}};im.onerror=()=>{say('That file could not be read as an image.',1);done()};im.src=u})}
+let sayT=0;function say(t,err){const m=$('#msg');m.textContent=t;m.classList.toggle('err',!!err);clearTimeout(sayT);if(t)sayT=setTimeout(()=>{m.textContent=''},err?14000:6000)}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);say('Copied to the clipboard.')}catch(e){say('Copy was blocked by the browser.',1)}};
 
 // ---------- view (full card, or zoomed on one border) ----------
-function fullView(r){return{ox:0,oy:0,w:r.rect.width,h:r.rect.height}}
+// default view: the card plus a 5 mm margin (room for the outer tabs) around its outer lines (keeps the canvas's shape), so the card shows as large as possible
+function fullView(r){const TW=r.rect.width,TH=r.rect.height,a=TW/TH,m=5*r.ppm,L=r.lines;let x0=Math.min(L.L.o,L.L.i)-m,x1=Math.max(L.R.o,L.R.i)+m,y0=Math.min(L.T.o,L.T.i)-m,y1=Math.max(L.B.o,L.B.i)+m,w=x1-x0,h=y1-y0;
+  if(!(w>0&&h>0))return{ox:0,oy:0,w:TW,h:TH};if(w/h<a){const nw=h*a;x0-=(nw-w)/2;w=nw}else{const nh=w/a;y0-=(nh-h)/2;h=nh}return{ox:x0,oy:y0,w,h}}
 function zoomView(r,s){const L=r.lines[s],TW=r.rect.width,TH=r.rect.height,a=TW/TH,mid=(L.o+L.i)/2;
   if(vert(s)){const w=Math.max(Math.abs(L.i-L.o)+7*r.ppm,11*r.ppm),h=w/a;return{ox:mid-w/2,oy:r.pad+r.H/2-h/2,w,h}}
   const h=Math.max(Math.abs(L.i-L.o)+7*r.ppm,11*r.ppm)*1.0,w=h*a;return{ox:r.pad+r.W/2-w/2,oy:mid-h/2,w,h}}
@@ -487,7 +795,7 @@ let L={};
 let stableH=0,stableW=0;function screenH(){if(innerWidth!==stableW||!stableH){stableW=innerWidth;stableH=innerHeight}return stableH} // fixed per width (only rotation changes it)
 function layout(){
   const sd=S[cur],img=corners?sd.src:sd.rc;$('#empty').style.display=img?'none':'grid';$('#stage').classList.toggle('isempty',!img);$('#imgbox').classList.toggle('isempty',!img);cv.style.display=img?'block':'none';if(!img)return false;
-  const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=Math.max(300,innerWidth<700?screenH()-240:screenH()*.8-120),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
+  const box=$('#stage').clientWidth-(innerWidth<700?4:12),maxH=stage===2?Math.max(160,$('#stage').clientHeight-4):Math.max(300,innerWidth<700?screenH()-240:screenH()*.8-120),a=corners?img.width/img.height:sd.rc.width/sd.rc.height;
   let w=box,h=w/a;if(h>maxH){h=maxH;w=h*a}const dpr=devicePixelRatio||1;w=Math.round(w);h=Math.round(h);
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.style.width=w+'px';cv.style.height=h+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
   L={dpr,cw:w,ch:h,img};return true;
@@ -544,7 +852,7 @@ function lit(src){let v=LITC.get(src);if(v)return v;try{const w=src.width,h=src.
   for(let i=0;i<a.length;i+=4){a[i]=L[a[i]];a[i+1]=L[a[i+1]];a[i+2]=L[a[i+2]]}v=document.createElement('canvas');v.width=w;v.height=h;v.getContext('2d').putImageData(d,0,0);LITC.set(src,v)}catch(e){v=src}return v}
 function drawImg(img){const k=cv.width/view.w,x0=Math.max(0,view.ox),y0=Math.max(0,view.oy),x1=Math.min(img.width,view.ox+view.w),y1=Math.min(img.height,view.oy+view.h);if(x1>x0&&y1>y0)cx.drawImage(img,x0,y0,x1-x0,y1-y0,(x0-view.ox)*k,(y0-view.oy)*k,(x1-x0)*k,(y1-y0)*k)}
 // magnifier: a round loupe in the corner of the view away from the finger, so the point being placed is never hidden
-function loupe(img,c,overlay,fp,alpha=1){const{dpr}=L,R=Math.round(Math.min(68,L.cw*.2))*dpr,z=4,k=cv.width/view.w*z,f=fp||drag.pc||drag.p0,left=f.x>L.cw/2,cxp=left?R+10*dpr:cv.width-R-10*dpr,cyp=R+10*dpr+(f.y<L.ch*.42&&Math.abs(f.x-(cxp/dpr))<R/dpr*1.6?cv.height-2*R-20*dpr:0);
+function loupe(img,c,overlay,fp,alpha=1){const{dpr}=L,R=Math.round(Math.min(stage===2?92:68,L.cw*(stage===2?.24:.2)))*dpr,z=4,k=cv.width/view.w*z,f=fp||drag.pc||drag.p0,left=f.x>L.cw/2,cxp=left?R+10*dpr:cv.width-R-10*dpr,cyp=R+10*dpr+(f.y<L.ch*.42&&Math.abs(f.x-(cxp/dpr))<R/dpr*1.6?cv.height-2*R-20*dpr:0);
   const T=q=>({x:cxp+(q.x+.5-c.x-.5)*k,y:cyp+(q.y+.5-c.y-.5)*k});cx.save();cx.globalAlpha=alpha;cx.beginPath();cx.arc(cxp,cyp,R,0,7);cx.fillStyle='#16171a';cx.fill();cx.clip();
   const sw=2*R/k;cx.imageSmoothingEnabled=true;cx.drawImage(img,c.x-sw/2,c.y-sw/2,sw,sw,cxp-R,cyp-R,2*R,2*R);overlay(T,k);
   cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1*dpr;cx.beginPath();cx.moveTo(cxp-10*dpr,cyp);cx.lineTo(cxp-3*dpr,cyp);cx.moveTo(cxp+3*dpr,cyp);cx.lineTo(cxp+10*dpr,cyp);cx.moveTo(cxp,cyp-10*dpr);cx.lineTo(cxp,cyp-3*dpr);cx.moveTo(cxp,cyp+3*dpr);cx.lineTo(cxp,cyp+10*dpr);cx.stroke();cx.restore();
@@ -634,7 +942,8 @@ function tileTap(s){if(!S[s].src)return pick(s);if(cur!==s)setSide(s)}
 function setSide(s){cur=s;$('#tf').setAttribute('aria-pressed',s==='f');$('#tb').setAttribute('aria-pressed',s==='b');zoom=null;sel=null;if(corners)setCorners(false);render(true)}
 $('#tf').onclick=()=>tileTap('f');$('#tb').onclick=()=>tileTap('b');document.querySelectorAll('.rp').forEach(b=>b.onclick=()=>pick(b.dataset.rp));
 // start over for a new card: forget both sides, the identification and the picked photos
-function newCard(){HIST.length=0;hix=-1;histUI();for(const sd of['f','b']){const o=S[sd];o.tok=(o.tok||0)+1;for(const k of Object.keys(o))if(k!=='tok')delete o[k];touched[sd].clear()}S.ident=null;savedId=null;idWait=false;idJob++;try{AIB.f=AIB.b=null}catch(e){}
+var impJob=0;
+function newCard(){impJob++;S.logId=null;try{loading(false)}catch(e){}HIST.length=0;hix=-1;histUI();for(const sd of['f','b']){const o=S[sd];o.tok=(o.tok||0)+1;for(const k of Object.keys(o))if(k!=='tok')delete o[k];touched[sd].clear()}S.ident=null;savedId=null;idWait=false;idJob++;try{AIB.f=AIB.b=null}catch(e){}
   $('#thumbs').innerHTML='';$('#idform')&&($('#idform').hidden=true);cur='f';$('#tf').setAttribute('aria-pressed','true');$('#tb').setAttribute('aria-pressed','false');zoom=null;sel=null;if(corners)setCorners(false);target=null;say('');render(true)}
 
 // ---------- inputs ----------
@@ -661,7 +970,7 @@ async function pickPhotos(blobs){
   const cands=[];
   for(const blob of blobs){try{const im=await blobImg(blob),w=im.naturalWidth,h=im.naturalHeight;if(Math.min(w,h)<260)continue;const asp=w/h;if(asp>.92&&asp<1.08&&Math.max(w,h)<500)continue;
     const{c,D}=smallData(im,700);let r=null;try{r=await runAnalyze(D,{size:cfg.size})}catch(e){}
-    let back=false;try{back=!!(r&&CC.backScore(r).back)}catch(e){}cands.push({blob,c,score:r?shapeScore(r,D):0,back})}catch(e){}}
+    let back=false,bs=null;try{const q=r&&CC.backScore(r);back=!!(q&&q.back);bs=q?q.back?'back':q.front?'front':null:null}catch(e){}cands.push({blob,c,score:r?shapeScore(r,D):0,back,bs})}catch(e){}}
   const out={total:blobs.length,front:null,back:null,by:'shape'};if(!cands.length)return out;
   const pool=cands.slice().sort((a,b)=>b.score-a.score).slice(0,8);
   if(pool.length&&!SAMPLE&&cfg.proxy){try{
@@ -685,13 +994,14 @@ function complete(out,cands){const rest=()=>cands.filter(x=>x!==out.front&&x!==o
 
 // Several photos at once (a listing, or several files uploaded together): load only the best front and back.
 async function loadPicked(blobs,fromLink){
-  $('#thumbs').innerHTML='';const own=$('#ld').hidden;if(own)loading('Picking the front and back…');try{
-  const pick=await pickPhotos(blobs);
+  $('#thumbs').innerHTML='';const own=$('#ld').hidden;if(own)loading('Picking the front and back…');const job=impJob;try{
+  const pick=await pickPhotos(blobs);if(job!==impJob)return;
   if(!pick.front&&!pick.back){if(fromLink)throw new Error('none of the photos shows a whole card');say('None of the photos shows a whole card clearly.',1);return}
   const shown=[['Front',pick.front],['Back',pick.back]].filter(x=>x[1]);
-  $('#ldt').textContent='Measuring the card…';if(pick.front)await loadBlob(pick.front.blob,'f',{keep:true});if(pick.back)await loadBlob(pick.back.blob,'b',{keep:true});if(pick.front&&cur!=='f')setSide('f');
+  if((pick.front&&pick.front.bs==='back'&&!(pick.back&&pick.back.bs==='back'))||(pick.back&&pick.back.bs==='front'&&!(pick.front&&pick.front.bs==='front'))){const t=pick.front;pick.front=pick.back;pick.back=t}
+  $('#ldt').textContent='Measuring the card…';if(pick.front)await loadBlob(pick.front.blob,'f',{keep:true});if(job!==impJob)return;if(pick.back)await loadBlob(pick.back.blob,'b',{keep:true});if(job!==impJob)return;fixSides();if(pick.front&&cur!=='f')setSide('f');
   const skipped=pick.total-shown.length;
-  toast(`Loaded the ${pick.front&&pick.back?'front and back':pick.front?'front (no clear back photo)':'back (no clear front photo)'}${pick.by==='ai'?'':' (picked by shape)'}.${skipped>0?` Skipped ${skipped} other photo${skipped>1?'s':''}.`:''}`)}finally{if(own)loading(false)}}
+  void 0}finally{if(own&&job===impJob)loading(false)}}
 // bottom sheet: lock the page behind it and keep the sheet sitting right on top of the on-screen keyboard
 let lockY=0;function fitSheet(){const v=window.visualViewport,el=$('#drw');if(!v){el.style.removeProperty('--vvh');return}el.style.setProperty('--vvh',v.height+'px');el.style.setProperty('--vvt',v.offsetTop+'px')}
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{if(!$('#drw').hidden)fitSheet()});visualViewport.addEventListener('scroll',()=>{if(!$('#drw').hidden)fitSheet()})}
@@ -703,16 +1013,17 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drw').hidden)drawer(fal
 $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();const dm=t=>{$('#dmsg').textContent=t};if(!url)return dm('Paste a link first.');
   if(!/^https?:\/\/([a-z0-9-]+\.)*(ebay\.[a-z.]+|vinted\.[a-z.]+|ebay\.to|ebayimg\.com|vinted\.net)\//i.test(url))return dm('That doesn\'t look like an eBay or Vinted listing link, or a photo link from one.');
   
-  drawer(false);
+  drawer(false);const job=++impJob;
   say('');loading('Importing listing…');$('#thumbs').innerHTML='';
   try{const r=await fetch(cfg.proxy+'/listing?url='+encodeURIComponent(url)),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));if(!j.images||!j.images.length)throw new Error('no photos found');
-    loading('Loading photos…');
+    if(job!==impJob)return;loading('Loading photos…');
     const blobs=(await Promise.all(j.images.slice(0,16).map(u=>fetch(cfg.proxy+'/img?u='+encodeURIComponent(u)).then(r=>r.ok?r.blob():null).catch(()=>null))));
-    loading('Picking the front and back…');await loadPicked(blobs.filter(Boolean),true);loading(false);
-  }catch(err){loading(false);say(`Couldn't import: ${String(err.message).replace(/[.\s]+$/,'')}. Instead, save the listing's photos and upload them all at once (the best front and back are picked for you), or long-press a photo, choose "Copy image address" and import that link.`,1)}};
+    if(job!==impJob)return;loading('Picking the front and back…');await loadPicked(blobs.filter(Boolean),true);loading(false);
+  }catch(err){if(job!==impJob)return;loading(false);say(`Couldn't import: ${String(err.message).replace(/[.\s]+$/,'')}. Instead, save the listing's photos and upload them all at once (the best front and back are picked for you), or long-press a photo, choose "Copy image address" and import that link.`,1)}};
 $('#osz').value=cfg.size;$('#oct').value=cfg.ctype;$('#omt').value=cfg.method;
 $('#osz').onchange=e=>{cfg.size=e.target.value;store.set('size',cfg.size);for(const s of'fb')if(S[s].D)analyse(s);reset()};
 $('#oct').onchange=e=>{cfg.ctype=e.target.value;store.set('ctype',cfg.ctype);results();std()};
+$('#ofee').value=cfg.fee;$('#ofee').onchange=e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(isFinite(v)&&v>=0){cfg.fee=v;store.set('fee',v)}e.target.value=cfg.fee;reportUI()};
 $('#omt').onchange=e=>{cfg.method=e.target.value;store.set('m2',cfg.method);render()};
 
 // ---------- results ----------
@@ -740,19 +1051,19 @@ function results(){
   $('#fupf').hidden=hf;$('#fupb').hidden=hb;
   $('#fileb').textContent=!hf?'Upload front':!hb?'Upload back':`Replace ${cur==='f'?'front':'back'}`;
   for(const sd of['f','b']){const t=$(sd==='f'?'#tf':'#tb'),has=!!S[sd].src;t.classList.toggle('empty',!has);const w=t.parentNode;w.classList.toggle('on',cur===sd);w.classList.toggle('has',has);t.querySelector('.tl').innerHTML=(has?(sd==='f'?'Front':'Back')+'<span class="ok">✓</span>':`Add ${sd==='f'?'front':'back'}`);$(`.rp[data-rp="${sd}"]`).hidden=!(has&&cur===sd);tileThumb(sd)}
-const any=hf||hb;for(const q of['.box.report','.box.grades'])$(q).hidden=!any;document.body.classList.toggle('nocard',!any);$('.cardbox .top').style.display=any?'':'none';
-  $('.add').hidden=!(hf||hb);$('#fileb').hidden=true;$('#camb').textContent='Scan another card';$('#elnk').hidden=hf||hb;$('#eup').textContent=!(hf||hb)?'Scan card':`Scan the ${cur==='f'?'front':'back'}`;
+const any=hf||hb;if(!any&&stage!==1&&stage!==4)setStage(1);else if(any&&stage===1)setStage(2);for(const q of['.box.report'])$(q)&&($(q).hidden=!any);document.body.classList.toggle('nocard',!any);$('.cardbox .top').style.display=any?'':'none';
+  $('.add').hidden=!(hf||hb);$('#fileb').hidden=true;$('#camb').textContent='Scan another card';$('#elnk').hidden=hf||hb;$('#eup').textContent=!(hf||hb)?'Upload photos':`Upload the ${cur==='f'?'front':'back'}`;
   if(!hf&&!hb)$('#gl').innerHTML='<p class="mut" style="margin:4px 0 14px">Upload the front of your card to see the scores.</p>';
 }
 // ---------- report ----------
 function tileThumb(side){const c=$(side==='f'?'#tcf':'#tcb'),sd=S[side];if(!sd.r||!sd.rc)return;const key=sd.r;if(c._k===key)return;c._k=key;const dpr=devicePixelRatio||1;c.width=37*dpr;c.height=52*dpr;const x=c.getContext('2d'),r=sd.r;x.imageSmoothingQuality='high';x.drawImage(sd.rc,r.pad,r.pad,r.W,r.H,0,0,c.width,c.height)}
 function thumb(side,m){const fig=$(side==='f'?'#pf':'#pb'),c=fig.querySelector('canvas'),sd=S[side];fig.classList.toggle('on',cur===side);
   const dpr=devicePixelRatio||1,w=c.clientWidth||150,h=Math.round(w*94/69);c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
-  fig.querySelector('span').textContent=m?`${pr(m.pl)} · ${pr(m.pt)}`:'Add photo';
+  fig.querySelector('span').textContent=m?`${pr(m.pl)} · ${pr(m.pt)}`:'';
   if(!sd.r){x.fillStyle=getComputedStyle(document.body).getPropertyValue('--ln');x.setLineDash([6*dpr,5*dpr]);x.strokeStyle=x.fillStyle;x.lineWidth=2*dpr;x.beginPath();x.roundRect(14*dpr,14*dpr,c.width-28*dpr,c.height-28*dpr,10*dpr);x.stroke();return}
   const r=sd.r,mg=3*r.ppm,ox=r.pad-mg,oy=r.pad-mg,vw=r.W+2*mg,vh=r.H+2*mg,k=c.width/vw;x.imageSmoothingQuality='high';x.drawImage(sd.rc,ox,oy,vw,vh,0,0,c.width,c.height);
   const X=v=>(v-ox)*k,Y=v=>(v-oy)*k,l=r.lines;x.lineWidth=2*dpr;x.strokeStyle='#16d6f0';x.strokeRect(X(l.L.o),Y(l.T.o),X(l.R.o)-X(l.L.o),Y(l.B.o)-Y(l.T.o));x.strokeStyle='#ff2d8a';x.strokeRect(X(l.L.i),Y(l.T.i),X(l.R.i)-X(l.L.i),Y(l.B.i)-Y(l.T.i));
-  x.setLineDash([4*dpr,4*dpr]);x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=1*dpr;const cxm=(X(l.L.o)+X(l.R.o))/2,cym=(Y(l.T.o)+Y(l.B.o))/2;x.beginPath();x.moveTo(cxm,0);x.lineTo(cxm,c.height);x.moveTo(0,cym);x.lineTo(c.width,cym);x.stroke()}
+  x.setLineDash([4*dpr,4*dpr]);x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=1*dpr;const cxm=(X(l.L.o)+X(l.R.o))/2,cym=(Y(l.T.o)+Y(l.B.o))/2;x.beginPath();x.moveTo(cxm,0);x.lineTo(cxm,c.height);x.moveTo(0,cym);x.lineTo(c.width,cym);x.stroke();drawDefects(x,side,X,Y,l,dpr,fig)}
 function verdict(G,mf,mb){
   const v=$('#verdict'),sub=$('#vsub'),cf=$('#conf');if(!mf&&!mb){v.textContent='Add the front of your card';sub.textContent='Then the back. Scores appear as soon as one side is measured.';cf.textContent='';cf.className='conf';return}
   const psa=G.find(g=>g.id==='psa'),tens=G.filter(g=>g.best&&g.best.startsWith('10')).map(g=>g.name),pg=psa.best.split(' ')[0];
@@ -773,7 +1084,7 @@ function candidate(){const mf=S.f.r&&CC.measure(S.f.r,cfg.method),mb=S.b.r&&CC.m
   return{G,psa,tens,mf,mb,great:psa.top&&!!mb&&!!mf&&!low,good:(psa.top||tens.length>0||psa.bestIdx===1)&&!low}}
 function snapItem(status){const c=candidate();if(!c)return null;const{G,psa,mf,mb,tens}=c;
   return{id:Date.now(),status,card:S.ident||null,front:mf?CC.summary(S.f.r,mf):null,back:mb?CC.summary(S.b.r,mb):null,name:(nameNow||'').slice(0,80),date:new Date().toLocaleDateString(),
-    ratios:[mf&&`F ${pr(mf.pl)} · ${pr(mf.pt)}`,mb&&`B ${pr(mb.pl)} · ${pr(mb.pt)}`].filter(Boolean).join('  '),psa:psa.best.split(' ')[0],top:psa.top,tens,img:snap(),grades:G.map(g=>[g.name,g.best]),backChecked:!!mb}}
+    ratios:[mf&&`F ${pr(mf.pl)} · ${pr(mf.pt)}`,mb&&`B ${pr(mb.pl)} · ${pr(mb.pt)}`].filter(Boolean).join('  '),psa:psa.best.split(' ')[0],top:psa.top,tens,img:snap(),grades:G.map(g=>[g.name,g.best]),backChecked:!!mb,est:(estimate()||{}).psa??null}}
 function addCurrent(status){const L=store.get('mine',[]),it=snapItem(status);if(!it)return;const i=savedId?L.findIndex(c=>c.id===savedId):-1;
   if(i>=0){it.id=savedId;it.status=status==='saved'?(L[i].status||'saved'):status;it.actual=L[i].actual;L[i]=it}else{L.unshift(it);savedId=it.id}
   store.set('mine',L.slice(0,80));if(status==='toGrade'){flt='toGrade';store.set('flt',flt)}mine();say(status==='toGrade'?'Added to your To Grade list.':'Saved.')}
@@ -782,12 +1093,20 @@ let syncT=0;function syncSaved(){clearTimeout(syncT);syncT=setTimeout(()=>{const
 const WH_NM={T:'top edge',R:'right edge',B:'bottom edge',L:'left edge',TL:'top-left corner',TR:'top-right corner',BR:'bottom-right corner',BL:'bottom-left corner'},WH_RANK={light:1,moderate:2,heavy:3};
 function whPhoto(side){const sd=S[side];if(!sd.r)return null;const key=sd.r.lines&&JSON.stringify(sd.r.lines);if(sd.whP&&sd.whP.r===sd.r&&sd.whP.key===key)return sd.whP.v;let v=null;try{v=CC.whitening(sd.r)}catch(e){}sd.whP={r:sd.r,key,v};return v}
 function whFound(side){const sd=S[side];if(!sd.r)return null;const ai=sd.whAI;
-  if(ai&&ai.state==='done'){const out=[];for(const g of['corners','edges'])for(const k in(ai.v[g]||{})){const l=String(ai.v[g][k]||'').toLowerCase();if(WH_RANK[l])out.push({where:k,name:WH_NM[k]||k,level:l})}return{by:'ai',list:out.sort((a,b)=>WH_RANK[b.level]-WH_RANK[a.level])}}
-  const p=whPhoto(side);return p?{by:'photo',list:p.found}:null}
-function whUI(){const el=$('#whb'),parts=[];let by=new Set(),pending=false;
-  for(const side of['f','b']){const f=whFound(side);if(S[side].whAI&&S[side].whAI.state==='busy')pending=true;if(!f||!f.list.length)continue;by.add(f.by);parts.push(`<div class="grp">${side==='f'?'Front':'Back'}</div><ul>${f.list.slice(0,6).map(x=>`<li class="${x.level}"><i></i>${x.name[0].toUpperCase()+x.name.slice(1)}<span class="sv">${x.level}</span></li>`).join('')}</ul>`)}
-  if(!parts.length){el.hidden=true;return}el.hidden=false;
-  el.innerHTML=`<div class="wt"><i>!</i>Whitening spotted</div>${parts.join('')}<p>${by.has('ai')&&!by.has('photo')?'Checked by AI on the photos.':by.has('ai')?'Checked by AI and on the photo.':pending?'Seen on the photo; the AI is double-checking.':'Seen on the photo.'} Worn corners and edges lower the overall grade, even with perfect centering.</p>`}
+  const dis=dismissed(side);
+  if(ai&&ai.state==='done'){const v=ai.v,lv=(o,cat)=>{if(!o)return null;const r={};for(const k in o){const l=String(o[k]||'none').toLowerCase();r[k]=WH_RANK[l]&&!dis.has(dkeyOf({cat,where:k}))?l:'none'}return r};
+    const surf=Array.isArray(v.surface)?v.surface.filter(d=>d&&WH_RANK[String(d.level).toLowerCase()]).map(d=>({type:String(d.type||'mark').toLowerCase().slice(0,24),level:String(d.level).toLowerCase(),x:Math.max(0,Math.min(1,+d.x||.5)),y:Math.max(0,Math.min(1,+d.y||.5))})):[];
+    return{by:'ai',corners:lv(v.corners,'co'),edges:lv(v.edges,'ed'),surface:surf.filter(d=>!dis.has(dkeyOf({cat:'su',x:d.x,y:d.y})))}}
+  const p=whPhoto(side);if(!p)return null;const lvl=f=>f>=.12?'heavy':f>=.05?'moderate':f>=.02?'light':'none',pick=(o,cat)=>{const ks=Object.keys(o);if(!ks.length)return null;const r={};for(const k of ks)r[k]=dis.has(dkeyOf({cat,where:k}))?'none':lvl(o[k]);return r};
+  return{by:'photo',corners:pick(p.corners,'co'),edges:pick(p.edges,'ed'),surface:null}}
+function condition(){const C={co:[],ed:[],su:[]},seen={co:0,ed:0,su:0},list={co:[],ed:[],su:[]},by=new Set();let busy=false;
+  for(const sd of['f','b']){if(!S[sd].r)continue;if(S[sd].whAI&&S[sd].whAI.state==='busy')busy=true;const w=whFound(sd);if(!w)continue;by.add(w.by);
+    for(const[k,g]of[['co','corners'],['ed','edges']])if(w[g]){seen[k]++;for(const[pos,l]of Object.entries(w[g])){C[k].push(l);if(l!=='none')list[k].push({side:sd,where:pos,name:WH_NM[pos]||pos,level:l})}}
+    if(w.surface){seen.su++;for(const d of w.surface){C.su.push(d.level);list.su.push({side:sd,...d,name:d.type})}}}
+  const sub=k=>seen[k]?CC.subgrade(C[k].length?C[k]:['none']):null;
+  for(const k in list)list[k].sort((a,b)=>WH_RANK[b.level]-WH_RANK[a.level]);
+  return{co:sub('co'),ed:sub('ed'),su:sub('su'),list,by,busy}}
+function whUI(){reportUI()}
 function cornerZooms(side){const sd=S[side],r=sd.r,src=sd.rc,mm=r.ppm,L=r.lines,Z=280,span=9*mm,c=document.createElement('canvas');c.width=Z*2;c.height=Z*2;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
   [[L.L.o,L.T.o,1,1],[L.R.o,L.T.o,-1,1],[L.L.o,L.B.o,1,-1],[L.R.o,L.B.o,-1,-1]].forEach(([cx0,cy0,sx,sy],i)=>{const ox=(i%2)*Z,oy=Math.floor(i/2)*Z,x0=sx>0?cx0-1.5*mm:cx0-span+1.5*mm,y0=sy>0?cy0-1.5*mm:cy0-span+1.5*mm;x.drawImage(src,x0,y0,span,span,ox,oy,Z,Z)});
   x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.moveTo(Z,0);x.lineTo(Z,2*Z);x.moveTo(0,Z);x.lineTo(2*Z,Z);x.stroke();return new Promise(res=>c.toBlob(res,'image/jpeg',.9))}
@@ -796,23 +1115,197 @@ const ASK_WHITE=`Image 1 is a straightened photo of one side of a trading card. 
 Look for WHITENING: white or pale chipping where the printed border ink is worn off along the cut edges or at the corners.
 Ignore: glare and reflections, sleeve / toploader / slab plastic, dust on the plastic, holo or foil sparkle, the background outside the card, and borders that are printed white or silver by design.
 Rate each corner and each edge as "none", "light", "moderate" or "heavy". Only rate it above "none" when you can actually see missing ink.
-Reply with only JSON: {"corners":{"TL":"none","TR":"none","BL":"none","BR":"none"},"edges":{"T":"none","R":"none","B":"none","L":"none"}}`;
+Also check the SURFACE of the card face for PHYSICAL damage only:
+- scratch: thin bright or dark lines that cut across the print in random directions, often only visible where light hits the foil
+- dent: small pits or bumps, a dimpled or crushed area, the surface does not lie flat
+- crease: a sharp line or crack where the card was bent, often with white cracked ink along it
+- ink loss: a missing layer of print or foil, flaked or peeled spots where the card's white or grey base shows through (often with a scratch)
+- stain, dirt or scuff: dark specks of dirt, a dull, rubbed or discoloured patch that is not part of the artwork
+On a card BACK the printed design is identical on every card (blue border, swirl, Poké Ball, two logos), so any speck, spot, line or pale patch on it that is not part of that standard design is damage.
+NOT damage (never report these): anything printed — energy and type symbols, text, set symbols, rarity stars, borders, artwork details such as dark specks, embers, dust clouds or texture in the illustration; holo/foil patterns, rainbow foil, etched textures; glare, reflections and bright spots from the light; sleeve, bag or plastic marks; dust lying on top of the card.
+Report a surface defect only if you are sure it is physical damage (confidence 0.8 or more). When in doubt, leave it out. Give its type, level, confidence and its position as x and y from 0 to 1 across image 1's card (0,0 is the top-left corner of the card).
+Reply with only JSON: {"corners":{"TL":"none","TR":"none","BL":"none","BR":"none"},"edges":{"T":"none","R":"none","B":"none","L":"none"},"surface":[]}
+Example surface entry: {"type":"scratch","level":"light","conf":0.9,"x":0.42,"y":0.63}`;
+// second look at each surface spot: a close-up from the original photo, next to a reference sheet of real damage and look-alikes
+// (built from real photos), plus any spots the user marked "Not damage" before
+const ASK_VERIFY=`Image 1 is a close-up of part of a trading card. A spot near its centre was reported as possible surface damage ("TYPE").
+Image 2 is a reference sheet: the first two rows show REAL physical damage (scratches, dents, a crease, corner wear, corner and edge whitening, a corner ding, dirt specks on a card back, ink loss and a scratch with missing ink); the bottom row shows things that are NOT damage (printed specks in the artwork, holo patterns, glare, printed artwork, printed icons).
+On a card back the printed design is identical on every card, so any speck, spot, line or pale patch on it that is not part of the standard Pokémon back design is damage.
+EXTRA
+Is there real physical damage at the centre of image 1? Printed design, foil patterns, glare and plastic are not damage. Answer false unless you are sure.
+Reply with only JSON: {"damage":true,"type":"scratch","level":"light"} or {"damage":false}`;
+let REFSHEET=null;async function refSheet(){if(REFSHEET)return REFSHEET;try{const r=await fetch('damage-ref.jpg');if(r.ok)REFSHEET=await r.blob()}catch(e){}return REFSHEET}
+function cropBlob(d,mm,px){const c=document.createElement('canvas');defCrop(c,{...d,_mm:mm},px/(devicePixelRatio||1),{frame:false});return new Promise(r=>c.toBlob(r,'image/jpeg',.88))}
+async function verifySurface(side,list){const ref=await refSheet();if(!ref||!list.length)return list;const out=[],negs=store.get('negs',[]);
+  const negBlobs=await Promise.all(negs.slice(-3).map(u=>fetch(u).then(r=>r.blob()).catch(()=>null)));const nb=negBlobs.filter(Boolean);
+  for(const d of list.slice(0,5)){try{const crop=await cropBlob({side,cat:'su',x:d.x,y:d.y,level:d.level,type:d.type},14,512);
+    const extra=nb.length?`Images 3${nb.length>1?' to '+(nb.length+2):''} are spots on this user's cards that were wrongly reported before — the user confirmed they are NOT damage.`:'';
+    const v=await askVision(ASK_VERIFY.replace('TYPE',String(d.type||'mark')).replace('EXTRA',extra),[crop,ref,...nb]);
+    if(v&&v.damage===true)out.push({...d,type:v.type||d.type,level:v.level||d.level})}catch(e){out.push(d)}}
+  return out}
+
 async function aiWhitening(side){const sd=S[side];if(!sd.r||!idAvail())return;const src=sd.src;sd.whAI={state:'busy'};whUI();
-  try{const imgs=await Promise.all([cardImage(side),cornerZooms(side)]);const v=await Promise.race([askVision(ASK_WHITE,imgs),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),45000))]);if(S[side].src!==src)return;sd.whAI=v&&(v.corners||v.edges)?{state:'done',v}:{state:'fail'}}
+  try{const imgs=await Promise.all([cardImage(side),cornerZooms(side)]);const v=await Promise.race([askVision(ASK_WHITE,imgs),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),45000))]);if(S[side].src!==src)return;
+    if(v&&Array.isArray(v.surface)){v.surface=v.surface.filter(d=>d&&(d.conf==null||+d.conf>=.8));if(v.surface.length)v.surface=await verifySurface(side,v.surface);if(S[side].src!==src)return}
+    sd.whAI=v&&(v.corners||v.edges)?{state:'done',v,lines:JSON.stringify(sd.r.lines)}:{state:'fail'}}
   catch(e){if(S[side].src===src)sd.whAI={state:'fail'}}whUI()}
-function candUI(){const c=candidate(),el=$('#cand');$('#score').hidden=!c;if(!c)return;whUI();
-  const inList=savedId&&store.get('mine',[]).some(x=>x.id===savedId&&x.status==='toGrade');el.hidden=false;el.classList.toggle('t',!!c.psa.top);
-  const pg=c.psa.best.split(' ')[0],only=!c.mb?'front':!c.mf?'back':'';$('#candg').textContent=pg;
-  el.classList.toggle('m',!c.psa.top&&pg==='9');$('#candt').textContent=c.psa.top?'PSA 10 potential':`PSA ${pg} on centering`;
-  const why=c.psa.limitedBy&&c.mf&&c.mb&&!c.psa.top?`The ${c.psa.limitedBy} holds it back. `:'';
-  $('#candp').textContent=only?`${only==='front'?'Front':'Back'} only so far · add the ${only==='front'?'back':'front'} to update`:why+(c.psa.top?'Both sides fit a 10.':c.tens.length?`A 10 is still possible at ${c.tens.slice(0,3).join(', ')}.`:`PSA needs front ≤${psaLim('f')}/${100-psaLim('f')} and back ≤${psaLim('b')}/${100-psaLim('b')} for a 10.`);
-  const show=c.good||inList;$('#cands').hidden=!show;
-  $('#candst').textContent=inList?'This card is on your To Grade list.':c.great?'Based on this rating, this card is a strong pick for grading.':c.psa.top?'Based on this rating, this card is worth grading.':'Based on this rating, this card could be worth grading.';
-  const b=$('#tgAdd');b.hidden=!!inList;b.textContent='Add it to To Grade'}
+const PSANM={10:'Gem Mint',9:'Mint',8:'Near Mint–Mint',7:'Near Mint',6:'Excellent–Mint',5:'Excellent',4:'Very Good–Excellent',3:'Very Good',2:'Good',1:'Poor'};
+const gcls=g=>g==null?'':g>=10?'g10':g>=9?'g9':g>=8?'g8':'glo';
+const num=b=>{const v=parseFloat(String(b||'').replace(',','.'));return isFinite(v)?v:null};
+function pqOf(side){const sd=S[side];if(!sd.r)return null;const key=JSON.stringify(sd.r.lines);if(sd.pq&&sd.pq.r===sd.r&&sd.pq.key===key)return sd.pq.v;let v=null;try{v=CC.photoQuality(sd.r)}catch(e){}sd.pq={r:sd.r,key,v};return v}
+// the whole estimate: centering (measured) + corners, edges, surface (whitening & defect checks), per grading company
+function estimate(){const c=candidate();if(!c)return null;const k=condition(),cent=num(c.psa.best),conds=[k.co,k.ed,k.su];
+  const psa=CC.overall([cent,...conds],false);
+  const others=c.G.filter(g=>g.id!=='psa'&&g.best&&['bgs','cgc','tag'].includes(g.id)).map(g=>({name:g.name,v:CC.overall([num(g.best),...conds],true)}));
+  return{c,k,cent,psa,others,checked:conds.filter(v=>v!=null).length}}
+function reportUI(){const e=estimate();$('#score').hidden=!e;if(!e)return;const{c,k,cent,psa}=e;
+  const ring=$('#ring');ring.className='ring '+gcls(psa);$('#estG').textContent=psa??'–';$('#ringf').style.strokeDashoffset=176-176*Math.max(0,Math.min(1,((psa||0)-1)/9));
+  const onlyCent=e.checked===0;$('#estK').textContent=onlyCent?'Centering grade':'Estimated grade';$('#estT').textContent=psa?PSANM[psa]||'':'';
+  const only=!c.mb?'front':!c.mf?'back':'';
+  $('#estP').textContent=only?`${only==='front'?'Front':'Back'} only so far. Add the ${only==='front'?'back':'front'} to update.`:k.busy?'Checking corners, edges and surface…':onlyCent?'Corners, edges and surface not checked yet.':psa>=10?'Every category fits a 10.':`Held back by ${weakest(e)}.`;
+  $('#estO').innerHTML=e.others.map(o=>`<span>${esc(o.name)}<b>${o.v??'–'}</b></span>`).join('');
+  const rows={c:cent,co:k.co,ed:k.ed,su:k.su};
+  for(const[key,v]of Object.entries(rows)){const b=$(`.sg[data-k="${key}"]`);b.className='sg '+gcls(v);b.querySelector('.bar i').style.width=v==null?'0':(Math.max(0,(v-1)/9)*100)+'%';const t=b.querySelector('.v');t.textContent=v==null?(k.busy&&key!=='c'?'…':'–'):String(v);t.classList.toggle('na',v==null)}
+  const nm=x=>x[0].toUpperCase()+x.slice(1),sideN=sd=>sd==='f'?'Front':'Back';
+  const lst=(key,emptyTxt)=>{const L=k.list[key];if(rows[key]==null)return`<p>${k.busy?'Checking…':['f','b'].some(sd=>S[sd].whAI&&S[sd].whAI.state==='fail')?'The AI check couldn’t run just now. It retries when you add or replace a photo.':idAvail()?'Not checked on these photos yet.':'Needs the AI check, which runs when the proxy is reachable.'}</p>`;
+    if(!L.length)return`<ul><li><i></i>${emptyTxt}</li></ul>`;const g={f:[],b:[]};for(const x of L)g[x.side].push(x);
+    return['f','b'].filter(sd=>g[sd].length).map(sd=>`<div class="grp">${sideN(sd)}</div><ul>${g[sd].slice(0,8).map(x=>`<li class="dfi ${x.level}" data-d="${esc(JSON.stringify({side:x.side,cat:key,where:x.where,x:x.x,y:x.y}))}" role="button" tabindex="0" aria-label="${esc(nm(x.name))}, ${esc(dmgType({...x,cat:key}))}. Open a close-up"><span class="dzw"><canvas></canvas><span class="zb"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5M10.5 8v5M8 10.5h5"/></svg></span></span><span class="dnm">${esc(locName({...x,cat:key}))}<em>${dicon({...x,cat:key})}${esc(dmgType({...x,cat:key}))}</em></span></li>`).join('')}</ul>`).join('')+`<p>${k.by.has('ai')?'Checked by AI on the photos.':'Seen on the photo.'}</p>`};
+  $('#sgp-co .sgl').innerHTML=lst('co','No whitening on the corners');$('#sgp-ed .sgl').innerHTML=lst('ed','No whitening on the edges');$('#sgp-su .sgl').innerHTML=lst('su','No scratches, dents or marks seen');
+  const dkey=d=>[d.side,d.cat,d.where,d.x,d.y].join('|'),all=defList(),byK=new Map(all.map(d=>[dkey(d),d]));
+  for(const li of document.querySelectorAll('.sgp li.dfi')){const q=JSON.parse(li.dataset.d),d=byK.get(dkey(q));if(d){defCrop(li.querySelector('canvas'),d,48);li._d=d}}
+  const inList=savedId&&store.get('mine',[]).some(x=>x.id===savedId&&x.status==='toGrade');const good=(psa>=9||c.good)&&!(psa<9);
+  $('#cands').hidden=!(good||inList);$('#candst').textContent=inList?'This card is on your To Grade list.':psa>=10?'Strong pick for grading.':'Could be worth grading.';$('#tgAdd').hidden=!!inList;
+  // photo quality
+  const pq=['f','b'].map(sd=>[sd,pqOf(sd)]).filter(x=>x[1]),iss=pq.flatMap(([sd,q])=>q.issues.map(i=>`${sideN(sd)}: ${i.t.toLowerCase()} · ${i.tip.toLowerCase()}`));
+  const el=$('#pq');el.className='pq'+(iss.length?' w':'');el.innerHTML=iss.length?`<i></i>${esc(iss[0])}`:'';
+  priceUI(e);thumb('f',c.mf);thumb('b',c.mb);if(stage===3)logSync();
+  const n=0;$('#dlg').innerHTML=n?`${['co','ed','su'].map(k=>`<span><span class="dic">${DICON[k]}</span>${{co:'Corner',ed:'Edge',su:'Surface'}[k]}</span>`).join('')}<span>· tap a mark to zoom</span>`:''}
+function weakest(e){const n={c:'centering',co:'corners',ed:'edges',su:'surface'},v={c:e.cent,co:e.k.co,ed:e.k.ed,su:e.k.su};let w=null;for(const x in v)if(v[x]!=null&&(w==null||v[x]<v[w]))w=x;return n[w]||'centering'}
+function candUI(){reportUI()}
+$('#subs').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('li.dfi')){ev.preventDefault();ev.target.click()}});
+$('#subs').addEventListener('click',ev=>{const li=ev.target.closest('li.dfi');if(li&&li._d){openDefect(li._d);return}const b=ev.target.closest('.sg');if(!b)return;const o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',o);$('#sgp-'+b.dataset.k).hidden=!o});
+// ---------- defects: corners = a bracket in the corner, edges = a bar along the edge, surface = a ring; colour = severity ----------
+const SEVC={light:'#e3b341',moderate:'#e8890c',heavy:'#d4472a'},CATN={co:'Corner whitening',ed:'Edge whitening',su:'Surface'};
+const DICON={co:'<svg viewBox="0 0 24 24"><path d="M6 19V6h13"/></svg>',ed:'<svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>',su:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>'};
+const locName=d=>d.cat==='su'?`Surface, ${d.y<.34?'top':d.y>.66?'bottom':'middle'}${d.x<.34?' left':d.x>.66?' right':''}`:d.name[0].toUpperCase()+d.name.slice(1);
+const dmgType=d=>d.cat==='su'?d.type[0].toUpperCase()+d.type.slice(1):'Whitening';
+const dicon=d=>`<span class="dic sev-${d.level}">${DICON[d.cat]}</span>`;
+function defList(side){const k=condition(),L=[];for(const cat of['co','ed','su'])for(const x of k.list[cat])if(!side||x.side===side)L.push({...x,cat});return L}
+function defGeom(d){const r=S[d.side].r,l=r.lines,p=r.ppm,X0=l.L.o,X1=l.R.o,Y0=l.T.o,Y1=l.B.o;
+  if(d.cat==='co'){const x=d.where[1]==='L'?X0:X1,y=d.where[0]==='T'?Y0:Y1,sx=d.where[1]==='L'?1:-1,sy=d.where[0]==='T'?1:-1;return{x,y,cx:x+sx*1.4*p,cy:y+sy*1.4*p,s:7*p}}
+  if(d.cat==='ed'){const m={T:[(X0+X1)/2,Y0],B:[(X0+X1)/2,Y1],L:[X0,(Y0+Y1)/2],R:[X1,(Y0+Y1)/2]}[d.where]||[(X0+X1)/2,(Y0+Y1)/2];return{x:m[0],y:m[1],s:9*p}}
+  return{x:X0+(X1-X0)*d.x,y:Y0+(Y1-Y0)*d.y,s:8*p}}
+// one marker; u = size unit in canvas pixels
+function drawMark(x,d,px,py,u){const c=SEVC[d.level]||SEVC.light;x.save();x.setLineDash([]);x.lineCap='round';x.lineJoin='round';
+  const path=()=>{x.beginPath();if(d.cat==='co'){const sx=d.where[1]==='L'?1:-1,sy=d.where[0]==='T'?1:-1,L=9*u,o=1.6*u;x.moveTo(px+sx*(o+L),py+sy*o);x.lineTo(px+sx*o,py+sy*o);x.lineTo(px+sx*o,py+sy*(o+L))}
+    else if(d.cat==='ed'){const hz=d.where==='T'||d.where==='B',L=8*u;if(hz){x.moveTo(px-L,py);x.lineTo(px+L,py)}else{x.moveTo(px,py-L);x.lineTo(px,py+L)}}
+    else{x.arc(px,py,5*u,0,7);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(px+a*5*u,py+b*5*u);x.lineTo(px+a*8.5*u,py+b*8.5*u)}}};
+  const w=d.cat==='su'?2.2:3.2;path();x.strokeStyle='rgba(0,0,0,.55)';x.lineWidth=(w+2.4)*u;x.stroke();path();x.strokeStyle='#fff';x.lineWidth=(w+1.2)*u;x.stroke();path();x.strokeStyle=c;x.lineWidth=w*u;x.stroke();
+x.restore()}
+function drawDefects(x,side,X,Y,l,dpr,fig){const L=defList(side),marks=[];for(const d of L){const g=defGeom(d),px=X(g.x),py=Y(g.y);drawMark(x,d,px,py,dpr*.9);marks.push({x:px,y:py,d})}if(fig)fig._marks=marks}
+// close-ups are sampled from the original photo (sharper than the straightened copy), through the same perspective mapping
+function hmat(P,Q){const A=[],b=[];for(let i=0;i<4;i++){const{x,y}=P[i],u=Q[i].x,v=Q[i].y;A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
+  for(let i=0;i<8;i++){let m=i;for(let k=i+1;k<8;k++)if(Math.abs(A[k][i])>Math.abs(A[m][i]))m=k;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];for(let k=i+1;k<8;k++){const f=A[k][i]/A[i][i];for(let j=i;j<8;j++)A[k][j]-=f*A[i][j];b[k]-=f*b[i]}}
+  const x=[];for(let i=7;i>=0;i--){let t=b[i];for(let j=i+1;j<8;j++)t-=A[i][j]*x[j];x[i]=t/A[i][i]}return x}
+function rectToSrc(sd){const r=sd.r;if(sd._H&&sd._H.r===r)return sd._H.h;const C=r.corners;if(!C||C.length!==4||!sd.D)return null;const p=r.pad,W=r.W,H=r.H;
+  const h=hmat([{x:p-.5,y:p-.5},{x:p+W-.5,y:p-.5},{x:p+W-.5,y:p+H-.5},{x:p-.5,y:p+H-.5}],C);sd._H={r,h};return h}
+function defCrop(c,d,size,o={}){const sd=S[d.side],r=sd.r,g=defGeom(d),dpr=devicePixelRatio||1,W=Math.round(size*dpr);c.width=c.height=W;const x=c.getContext('2d');
+  const s=d._mm?d._mm*r.ppm:g.s,sx=(g.cx??g.x)-s/2,sy=(g.cy??g.y)-s/2,k=W/s,h=rectToSrc(sd);
+  if(h){const D=sd.D,dw=D.width,dh=D.height,dd=D.data,im=x.createImageData(W,W),o=im.data;
+    for(let j=0;j<W;j++)for(let i=0;i<W;i++){const X=sx+(i+.5)/k,Y=sy+(j+.5)/k,z=h[6]*X+h[7]*Y+1;let u=(h[0]*X+h[1]*Y+h[2])/z,v=(h[3]*X+h[4]*Y+h[5])/z;const q=(j*W+i)*4;
+      if(u<0||v<0||u>dw-1.001||v>dh-1.001){o[q]=o[q+1]=o[q+2]=17;o[q+3]=255;continue}
+      const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,a0=(y0*dw+x0)*4,a1=a0+dw*4;for(let ch=0;ch<3;ch++)o[q+ch]=(dd[a0+ch]*(1-fx)+dd[a0+4+ch]*fx)*(1-fy)+(dd[a1+ch]*(1-fx)+dd[a1+4+ch]*fx)*fy;o[q+3]=255}
+    x.putImageData(im,0,0)}
+  else{x.imageSmoothingQuality='high';x.fillStyle='#111';x.fillRect(0,0,W,W);x.drawImage(sd.rc,sx,sy,s,s,0,0,W,W)}
+  if(o.frame!==false)drawFrame(x,d,(g.x-sx)*k,(g.y-sy)*k,r.ppm*k)}
+// in a close-up the mark frames the spot from outside, so the defect itself stays visible; mm = canvas pixels per mm
+function drawFrame(x,d,px,py,mm){const c=SEVC[d.level]||SEVC.light,lw=Math.max(2.5,.2*mm);x.save();x.lineCap='round';x.lineJoin='round';
+  const path=()=>{x.beginPath();if(d.cat==='co'){const sx=d.where[1]==='L'?1:-1,sy=d.where[0]==='T'?1:-1,gx=px-sx*.35*mm,gy=py-sy*.35*mm,L=2.4*mm;x.moveTo(gx+sx*L,gy);x.lineTo(gx,gy);x.lineTo(gx,gy+sy*L)}
+    else if(d.cat==='ed'){const o={T:[0,-1],B:[0,1],L:[-1,0],R:[1,0]}[d.where]||[0,-1],L=2.8*mm,gx=px+o[0]*.9*mm,gy=py+o[1]*.9*mm;if(o[0]){x.moveTo(gx,gy-L);x.lineTo(gx,gy+L)}else{x.moveTo(gx-L,gy);x.lineTo(gx+L,gy)}}
+    else x.arc(px,py,1.9*mm,0,7)};
+  path();x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=lw+3;x.stroke();path();x.strokeStyle=c;x.lineWidth=lw;x.stroke();x.restore()}
+// the zoomed viewer
+let DV={L:[],i:0};
+function openDefect(d){const L=defList();let i=L.findIndex(q=>q.side===d.side&&q.cat===d.cat&&q.where===d.where&&q.x===d.x&&q.y===d.y);if(i<0)i=0;DV={L,i};$('#dv').hidden=false;lockPage(true);dvShow()}
+function dvShow(){const{L,i}=DV,d=L[i];if(!d)return closeDefect();const w=Math.min(428,innerWidth-32);defCrop($('#dvc'),d,w);
+  $('#dvi').className='dic sev-'+d.level;$('#dvi').innerHTML=DICON[d.cat];$('#dvn').textContent=`${d.side==='f'?'Front':'Back'} · ${locName(d)}`;
+  $('#dvm').textContent=`${dmgType(d)} · ${d.level}`;
+  $('#dvk').textContent=`${i+1} of ${L.length}`;$('#dvp').disabled=i===0;$('#dvnx').disabled=i===L.length-1}
+function photoKey(side){const sd=S[side];if(sd._fpSrc===sd.src&&sd._fp)return sd._fp;const d=sd.D.data;let t='';for(let i=0;i<d.length;i+=Math.max(4,(d.length/4096|0)*4))t+=String.fromCharCode(d[i],d[i+1],d[i+2]);sd._fpSrc=sd.src;sd._fp=hstr(t+sd.D.width+'x'+sd.D.height);return sd._fp}
+const dkeyOf=d=>[d.cat,d.where||'',d.x!=null?(+d.x).toFixed(2):'',d.y!=null?(+d.y).toFixed(2):''].join('|');
+function dismissed(side){const m=store.get('dis',{});return new Set(m[photoKey(side)]||[])}
+async function notDamage(){const d=DV.L[DV.i];if(!d)return;const m=store.get('dis',{}),k=photoKey(d.side);m[k]=[...new Set([...(m[k]||[]),dkeyOf(d)])];const ks=Object.keys(m);if(ks.length>200)delete m[ks[0]];store.set('dis',m);
+  try{const c=document.createElement('canvas');defCrop(c,{...d,_mm:14},200/(devicePixelRatio||1),{frame:false});const u=c.toDataURL('image/jpeg',.8);const n=store.get('negs',[]);n.push(u);store.set('negs',n.slice(-6))}catch(e){}
+  toast('Marked as not damage. The grade is updated, and future checks will learn from it.');DV.L=defList();if(DV.i>=DV.L.length)DV.i=DV.L.length-1;reportUI();if(DV.L.length)dvShow();else closeDefect()}
+function closeDefect(){$('#dv').hidden=true;lockPage(false)}
+$('#dvx').onclick=closeDefect;$('#gsx').onclick=closeStd;$('#gsbd').onclick=closeStd;addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#gs').hidden)closeStd()});document.addEventListener('click',e=>{if(e.target.closest('.gsl'))openStd()});$('#dvno').onclick=notDamage;$('#dvbd').onclick=closeDefect;$('#dvp').onclick=()=>{if(DV.i>0){DV.i--;dvShow()}};$('#dvnx').onclick=()=>{if(DV.i<DV.L.length-1){DV.i++;dvShow()}};
+addEventListener('keydown',e=>{if($('#dv').hidden)return;if(e.key==='Escape')closeDefect();if(e.key==='ArrowLeft')$('#dvp').click();if(e.key==='ArrowRight')$('#dvnx').click()});
+{let sx=null;$('#dvc').addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});$('#dvc').addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>40)(dx<0?$('#dvnx'):$('#dvp')).click()})}
+// a tap on the report's card picture opens the nearest marker
+function mapTap(side,e){const fig=$(side==='f'?'#pf':'#pb'),c=fig.querySelector('canvas'),m=fig._marks||[];if(!S[side].src){pick(side);return}if(!m.length)return;
+  const b=c.getBoundingClientRect(),k=c.width/b.width,px=(e.clientX-b.left)*k,py=(e.clientY-b.top)*k;let best=null,bd=1e9;for(const q of m){const dd=Math.hypot(q.x-px,q.y-py);if(dd<bd){bd=dd;best=q}}
+  if(best&&bd<34*k)openDefect(best.d)}
+// ---------- prices: raw from Cardmarket / TCGplayer (pokemontcg.io), graded from real sales (PokeInvest) ----------
+const PR={key:null,state:null,v:null};
+function priceKey(){const I=S.ident;if(!I||!I.name||I.pokemon===false)return null;const M=I.match||{};return[I.name,M.set||I.set||'',M.number||I.number||''].join('|')}
+async function rawDirect(name,set,number){const n=String(number).split('/')[0].replace(/[^A-Za-z0-9]/g,''),q=`name:"${name.replace(/"/g,'')}"`+(n?` number:${n}`:'');
+  const r=await fetch('https://api.pokemontcg.io/v2/cards?pageSize=20&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(15000)});if(!r.ok)return null;const cs=(await r.json()).data||[];
+  const c=cs.find(x=>set&&x.set&&x.set.name.toLowerCase()===set.toLowerCase())||cs[0];if(!c)return null;const cm=c.cardmarket&&c.cardmarket.prices||{},t=Object.values(c.tcgplayer&&c.tcgplayer.prices||{}).find(v=>v&&v.market!=null);
+  return{eur:cm.trendPrice??cm.averageSellPrice??cm.avg30??null,usd:t?t.market:null,cardmarketUrl:c.cardmarket&&c.cardmarket.url,tcgplayerUrl:c.tcgplayer&&c.tcgplayer.url}}
+async function loadPrices(){const k=priceKey();if(!k||PR.key===k)return;PR.key=k;PR.state='busy';PR.v=null;
+  const cache=store.get('px',{}),hit=cache[k];if(hit&&Date.now()-hit.t<12*36e5){PR.v=hit.v;PR.state='done';reportUI();return}
+  const[name,set,number]=k.split('|');let v={};
+  try{if(cfg.proxy&&!SAMPLE){const r=await fetch(cfg.proxy+'/prices?'+new URLSearchParams({name,set,number}),{signal:AbortSignal.timeout(25000)});if(r.ok)v=await r.json()}}catch(e){}
+  if(!v.raw||v.raw.eur==null&&v.raw.usd==null)try{v.raw=await rawDirect(name,set,number)}catch(e){}
+  if(PR.key!==k)return;PR.v=v;PR.state=v.raw||v.graded?'done':'fail';
+  if(PR.state==='done'){cache[k]={t:Date.now(),v};const ks=Object.keys(cache);if(ks.length>60)delete cache[ks[0]];store.set('px',cache)}reportUI()}
+function priceUI(e){const el=$('#val');if(priceKey()!==PR.key)setTimeout(loadPrices,0);
+  if(!PR.v||PR.state!=='done'||priceKey()!==PR.key){el.hidden=PR.state!=='busy'||priceKey()!==PR.key;if(!el.hidden)el.innerHTML='<div class="vh"><b>Value</b><span class="vtag">Looking up prices…</span></div>';return}
+  const v=PR.v,fx=v.eurPerUsd,G=v.graded&&v.graded.graded||[],eurOk=!!fx||!G.length,C=eurOk?'EUR':'USD';
+  const conv=usd=>usd==null?null:C==='EUR'?(fx?usd*fx:null):usd;
+  let raw=C==='EUR'?(v.raw&&v.raw.eur!=null?v.raw.eur:conv(v.raw&&v.raw.usd)??conv(v.graded&&v.graded.rawUsd)):(v.raw&&v.raw.usd!=null?v.raw.usd:v.graded&&v.graded.rawUsd);
+  const psaAt=g=>{const x=G.find(q=>/^psa$/i.test(q.grader)&&parseFloat(q.grade)===g);return x?{v:conv(x.usd),n:x.sales}:null};
+  const p9=psaAt(9),p10=psaAt(10),est=e.psa,at=est>=10?p10:est===9?p9:psaAt(est),fee=cfg.fee;
+  const f=n=>n==null?'—':new Intl.NumberFormat(undefined,{style:'currency',currency:C,maximumFractionDigits:n<100?2:0}).format(n);
+  let tag='',cls='',line='';
+  if(raw!=null&&at&&at.v!=null){const gain=at.v-raw-fee;if(gain>Math.max(10,raw*.15)){tag='Worth grading';cls='go'}else if(gain>0){tag='Borderline';cls='mb'}else tag='Keep it raw';
+    line=gain>0?`At PSA ${est}, about ${f(gain)} more than selling raw, after ${f(fee)} grading cost.`:`At PSA ${est}, grading costs more than it adds (${f(fee)} per card).`}
+  else if(raw!=null)line=G.length?`No recent PSA ${est} sales to compare.`:'Graded prices aren’t available for this card yet.';
+  const src=[v.raw&&(v.raw.cardmarketUrl?`<a href="${esc(v.raw.cardmarketUrl)}" target="_blank" rel="noopener">Cardmarket</a>`:'TCGplayer'),G.length?'<a href="https://www.pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a> (sold prices)':''].filter(Boolean).join(' · ');
+  PR.line=[raw!=null&&`Raw ${f(raw)}`,p9&&`PSA 9 ${f(p9.v)}`,p10&&`PSA 10 ${f(p10.v)}`].filter(Boolean).join('  ·  ');
+  el.hidden=false;el.innerHTML=`<div class="vh"><b>Value</b>${tag?`<span class="vtag ${cls}">${tag}</span>`:''}</div>
+    <div class="vrow"><div><small>Raw</small><b>${f(raw)}</b></div><div class="${est===9?'hl':''}"><small>PSA 9</small><b>${f(p9&&p9.v)}</b></div><div class="${est>=10?'hl':''}"><small>PSA 10</small><b>${f(p10&&p10.v)}</b></div></div>
+    ${line?`<p>${line}</p>`:''}<p>${src}</p>`}
+// ---------- shareable report image ----------
+async function shareReport(){const e=estimate();if(!e)return;const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+  const bg=dark?'#101113':'#f4f4f1',card=dark?'#1a1b1e':'#ffffff',ink=dark?'#f1f0ec':'#121315',mut=dark?'#9a9ea5':'#6b6f76',soft=dark?'#232428':'#f0efeb';
+  const gc=g=>g==null?mut:g>=10?'#16a35a':g>=9?'#0e7c66':g>=8?'#d98a00':'#d6453a',F=(w,s)=>`${w} ${s}px Manrope, system-ui, sans-serif`;
+  x.fillStyle=bg;x.fillRect(0,0,W,H);x.fillStyle=card;x.beginPath();x.roundRect(48,48,W-96,H-96,40);x.fill();
+  const sides=['f','b'].filter(sd=>S[sd].r),cw=sides.length>1?380:420,chh=cw*88/63;let cx0=sides.length>1?(W-2*cw-40)/2:(W-cw)/2;
+  for(const sd of sides){const r=S[sd].r,mg=1.5*r.ppm,k=cw/(r.W+2*mg);x.save();x.beginPath();x.roundRect(cx0,110,cw,chh,18);x.clip();x.drawImage(S[sd].rc,r.pad-mg,r.pad-mg,r.W+2*mg,r.H+2*mg,cx0,110,cw,chh);x.restore();
+    const X=v=>cx0+(v-r.pad+mg)*k,Y=v=>110+(v-r.pad+mg)*k;drawDefects(x,sd,X,Y,r.lines,2.4);cx0+=cw+40}
+  let y=110+chh+170;const name=S.ident&&S.ident.name?[S.ident.name,S.ident.match&&S.ident.match.set||S.ident.set].filter(Boolean).join(' · '):'';
+  x.textAlign='left';x.fillStyle=gc(e.psa);x.font=F(800,150);x.fillText(String(e.psa??'–'),110,y+20);const gw=x.measureText(String(e.psa??'–')).width;
+  x.fillStyle=mut;x.font=F(800,26);x.fillText(e.checked?'ESTIMATED PSA GRADE':'PSA CENTERING GRADE',140+gw,y-60);x.fillStyle=ink;x.font=F(800,48);x.fillText(PSANM[e.psa]||'',140+gw,y-8);
+  if(name){x.fillStyle=mut;x.font=F(600,28);x.fillText(name.slice(0,44),140+gw,y+32)}
+  y+=90;const rows=[['Centering',e.cent],['Corners',e.k.co],['Edges',e.k.ed],['Surface',e.k.su]],colw=(W-220)/4;
+  rows.forEach(([l,v],i)=>{const X0=110+i*colw;x.fillStyle=soft;x.beginPath();x.roundRect(X0,y,colw-20,120,22);x.fill();x.fillStyle=mut;x.font=F(700,24);x.fillText(l,X0+22,y+44);x.fillStyle=gc(v);x.font=F(800,46);x.fillText(v==null?'–':String(v),X0+22,y+98)});
+  y+=170;const m=[e.c.mf&&`Front ${pr(e.c.mf.pl)} · ${pr(e.c.mf.pt)}`,e.c.mb&&`Back ${pr(e.c.mb.pl)} · ${pr(e.c.mb.pt)}`].filter(Boolean).join('     ');x.fillStyle=ink;x.font=F(700,28);x.fillText(m,110,y);if(PR.line){x.fillStyle=mut;x.font=F(700,28);x.fillText(PR.line,110,y+48)}
+  x.fillStyle=mut;x.font=F(600,22);x.fillText(`Card centering checker · ${new Date().toLocaleDateString()} · an estimate, not an official grade`,110,H-90);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'card-grade-report.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Card grade report'});return}}catch(err){if(err&&err.name==='AbortError')return}
+  try{const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(dl){await dl.save({filename:file.name,data:blob});return}}catch(err){return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+$('#share').onclick=()=>shareReport();
 function mine(){const L=store.get('mine',[]),has=!!(S.f.r||S.b.r);candUI();
   const n=k=>k==='all'?L.length:L.filter(c=>stOf(c)===k).length;
   $('#flt').innerHTML=[['toGrade','To grade'],['sent','Sent'],['graded','Graded'],['all','All']].map(([k,l])=>`<button data-f="${k}" aria-pressed="${flt===k}">${l} ${n(k)}</button>`).join('');
   const V=L.filter(c=>flt==='all'||stOf(c)===flt);
+  // how close the estimates were, once real grades come back
+  const done=L.filter(c=>c.actual&&/^psa$/i.test(c.actual.service)&&isFinite(parseFloat(c.actual.grade))&&isFinite(parseFloat(c.est??c.psa)));
+  const acc=$('#acc');acc.hidden=!done.length;if(done.length){const d=done.map(c=>parseFloat(c.actual.grade)-parseFloat(c.est??c.psa)),ex=d.filter(v=>Math.abs(v)<.5).length,w1=d.filter(v=>Math.abs(v)<=1).length,avg=d.reduce((a,b)=>a+b,0)/d.length;
+    acc.innerHTML=`<div><small>Graded</small><b>${done.length}</b></div><div><small>Exact</small><b>${Math.round(ex/done.length*100)}%</b></div><div><small>Within 1</small><b>${Math.round(w1/done.length*100)}%</b></div><p>Estimate vs real PSA grade${Math.abs(avg)>=.25?` · real grades run ${Math.abs(avg).toFixed(1)} ${avg>0?'higher':'lower'} on average`:''}.</p>`}
   const empty={toGrade:'Cards you plan to send for grading show here. Scan a card and tap "To Grade".',sent:'Cards you\'ve sent off show here. Mark a To Grade card as sent.',graded:'Add the real grade when a card comes back. Those results train the grading model.',all:'Saved checks stay in this browser.'}[flt];
   $('#mlist').innerHTML=(V.length?V.map(c=>{const st=stOf(c),id=c.id,cd=c.card&&c.card.name?[c.card.name,c.card.match&&c.card.match.set||c.card.set,c.card.number].filter(Boolean).join(' · '):'';
     const act=st==='toGrade'?`<button class="lnk" data-sent="${id}">Mark as sent</button>`:st==='sent'?`<button class="lnk" data-g="${id}">Add real grade</button>`:st==='saved'?`<button class="lnk" data-tg="${id}">Move to To Grade</button>`:'';
@@ -822,7 +1315,7 @@ function mine(){const L=store.get('mine',[]),has=!!(S.f.r||S.b.r);candUI();
     const rts=(c.front||c.back)?rr('F',c.front)+rr('B',c.back):`<span>${esc(c.ratios||'')}</span>`;
     return`<div class="mc"><img src="${(c.img||'').startsWith('data:image/jpeg')?c.img:''}" alt="">
     <div class="ct"><span class="tt"><span class="nm">${esc(title)}</span></span><span class="sub">${esc(sub)}${stamp?`${sub?' · ':''}<span class="stp">${esc(stamp)} stamp</span>`:''}</span>
-      <div class="meta">${c.actual?`<span class="pg r">${esc(c.actual.service)} ${esc(c.actual.grade)}</span>`:`<span class="pg ${c.top?'t':''}">PSA ${esc(c.psa)}</span>`}${rts}</div>
+      <div class="meta">${c.actual?`<span class="pg r">${esc(c.actual.service)} ${esc(c.actual.grade)}</span><span>estimated <b>${esc(c.est??c.psa)}</b></span>`:`<span class="pg ${(c.est??+c.psa)>=10?'t':''}">PSA ${esc(c.est??c.psa)}</span>`}${rts}</div>
       ${c.actual?`<div class="tn"><span class="real">Real grade: ${esc(c.actual.service)} ${esc(c.actual.grade)}${c.actual.cert?' · cert '+esc(c.actual.cert):''}</span></div>`:''}
       <div class="acts2">${st==='toGrade'?act:''}<button class="lnk rm" data-i="${id}">Remove from list</button></div>
       <div class="rg" id="rgf${id}" hidden><select aria-label="Grading service">${SERV.map(x=>`<option>${x}</option>`).join('')}</select><input inputmode="decimal" placeholder="Grade" aria-label="Grade" size="5"><input inputmode="numeric" placeholder="Cert no. (optional)" aria-label="Certificate number" size="14"><button data-s="${id}">Save</button></div></div>
@@ -841,51 +1334,7 @@ $('#mlist').onclick=e=>{const L=store.get('mine',[]),q=a=>{const el=e.target.clo
     const i=at(id);L[i].actual={service:sel.value,grade:v,cert:ce.value.trim().replace(/\D/g,'').slice(0,12),date:new Date().toISOString().slice(0,10)};L[i].status='graded';store.set('mine',L);mine();return}
   if(e.target.id==='dset')copy(JSON.stringify({format:'centering-dataset/1',exported:new Date().toISOString(),cards:L.map(({img,...c})=>c)},null,1))};
 // ---------- live camera scanner ----------
-const A=63/88;let SC={on:false};
-const canLive=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&window.top===window&&isSecureContext;
-async function startScan(side){
-  $('#scan').hidden=false;document.body.style.overflow='hidden';SC={on:true,side,ok:0,prev:null,quad:null,busy:false,t:0,hint:'',good:false};sideTag();smsg('Starting camera…');
-  try{SC.st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}
-  catch(e){smsg('Camera not available. Close this and use Upload instead.');return}
-  const v=$('#vid');v.srcObject=SC.st;await v.play().catch(()=>{});requestAnimationFrame(tick);
-}
-function stopScan(){SC.on=false;if(SC.st)SC.st.getTracks().forEach(t=>t.stop());$('#vid').srcObject=null;$('#scan').hidden=true;document.body.style.overflow='';render(true)}
-const smsg=t=>{$('#smsg').textContent=t};const sideTag=()=>{$('#sside').textContent=SC.side==='f'?'Front':'Back'};
-function geom(){const v=$('#vid'),W=innerWidth,H=innerHeight,vw=v.videoWidth||1,vh=v.videoHeight||1,s=Math.max(W/vw,H/vh),ox=(W-vw*s)/2,oy=(H-vh*s)/2,gh=Math.min(H*.66,W*.84/A),gw=gh*A,gx=(W-gw)/2,gy=H*.44-gh/2;return{W,H,vw,vh,s,ox,oy,gx,gy,gw,gh}}
-function tick(){if(!SC.on)return;requestAnimationFrame(tick);overlay();const now=performance.now();if(SC.busy||now-SC.t<110||!$('#vid').videoWidth)return;SC.t=now;detectFrame()}
-const sm=document.createElement('canvas'),smx=sm.getContext('2d',{willReadFrequently:true});
-function detectFrame(){
-  const g=geom(),v=$('#vid'),m=.14,rx=Math.max(0,(g.gx-g.gw*m-g.ox)/g.s),ry=Math.max(0,(g.gy-g.gh*m-g.oy)/g.s),rw=Math.min(g.vw-rx,g.gw*(1+2*m)/g.s),rh=Math.min(g.vh-ry,g.gh*(1+2*m)/g.s),k=Math.min(1,340/Math.max(rw,rh));
-  sm.width=Math.round(rw*k);sm.height=Math.round(rh*k);smx.drawImage(v,rx,ry,rw,rh,0,0,sm.width,sm.height);const D=smx.getImageData(0,0,sm.width,sm.height);
-  let f;try{f=CC.findCard(D,CC.SIZES[cfg.size],{live:true})}catch(e){f={tight:true}}
-  if(f.tight){SC.quad=null;SC.ok=0;SC.good=false;smsg('Place the card inside the frame');return}
-  const Q=f.c.map(p=>({x:rx+p.x/k,y:ry+p.y/k})),d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);SC.quad=Q;
-  const ghv=g.gh/g.s,side=[d(Q[0],Q[1]),d(Q[1],Q[2]),d(Q[2],Q[3]),d(Q[3],Q[0])],long=Math.max((side[1]+side[3])/2,(side[0]+side[2])/2),short=Math.min((side[1]+side[3])/2,(side[0]+side[2])/2),ar=short/long;
-  const edge=Q.some(p=>p.x/1<rx+3/k||p.y<ry+3/k||p.x>rx+rw-3/k||p.y>ry+rh-3/k);
-  let hint='';if(edge)hint='Move the card fully inside the frame';else if(Math.abs(ar/A-1)>.12)hint='Hold the card flat, facing the camera';else if(long<ghv*.72)hint='Move closer';else if(long>ghv*1.12)hint='Move back a little';
-  const still=SC.prev&&Math.max(...Q.map((p,i)=>d(p,SC.prev[i])))<ghv*.012;SC.prev=Q;
-  if(hint){SC.ok=0;SC.good=false;smsg(hint);return}
-  SC.good=true;if(still){SC.ok++;smsg('Hold still…')}else{SC.ok=Math.max(0,SC.ok-1);smsg('Hold still…')}
-  if(SC.ok>=6)capture();
-}
-function overlay(){const c=$('#sov'),g=geom(),dpr=devicePixelRatio||1;if(c.width!==Math.round(g.W*dpr)){c.width=Math.round(g.W*dpr);c.height=Math.round(g.H*dpr)}const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,g.W,g.H);
-  x.fillStyle='rgba(0,0,0,.5)';x.beginPath();x.rect(0,0,g.W,g.H);x.roundRect(g.gx,g.gy,g.gw,g.gh,14);x.fill('evenodd');
-  const col=SC.ok>=1?'#22c55e':SC.good?'#facc15':'#fff';x.strokeStyle=col;x.lineWidth=4;const L=28,r=14;x.beginPath();
-  for(const[px,py,sx,sy]of[[g.gx,g.gy,1,1],[g.gx+g.gw,g.gy,-1,1],[g.gx+g.gw,g.gy+g.gh,-1,-1],[g.gx,g.gy+g.gh,1,-1]]){x.moveTo(px,py+sy*(L+r));x.lineTo(px,py+sy*r);x.quadraticCurveTo(px,py,px+sx*r,py);x.lineTo(px+sx*(L+r),py)}x.stroke();
-  if(SC.quad){x.strokeStyle=SC.good?'rgba(34,197,94,.9)':'rgba(22,214,240,.9)';x.lineWidth=2.5;x.beginPath();SC.quad.forEach((p,i)=>{const X=g.ox+p.x*g.s,Y=g.oy+p.y*g.s;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke()}
-  $('#sprog').style.width=Math.min(100,SC.ok/6*100)+'%'}
-function capture(){const v=$('#vid');if(!v.videoWidth)return;SC.busy=true;const g=geom(),mx=.4,my=.18,rx=Math.max(0,(g.gx-g.gw*mx-g.ox)/g.s),ry=Math.max(0,(g.gy-g.gh*my-g.oy)/g.s),rw=Math.min(g.vw-rx,g.gw*(1+2*mx)/g.s),rh=Math.min(g.vh-ry,g.gh*(1+2*my)/g.s);
-  const c=document.createElement('canvas');c.width=Math.round(rw);c.height=Math.round(rh);c.getContext('2d').drawImage(v,rx,ry,rw,rh,0,0,c.width,c.height);
-  const fl=$('#sflash');fl.style.opacity=.8;setTimeout(()=>fl.style.opacity=0,120);if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}
-  let side=SC.side;const done=()=>{zoom=null;sel=null;after(side)};
-  hiRes().then(async img=>{try{side=await loadSource(side,img||c,{live:true})}catch(e){side=await loadSource(side,c,{live:true})}done()});}
-async function hiRes(){try{if(!('ImageCapture' in window)||!SC.st)return null;const t=SC.st.getVideoTracks()[0],ic=new ImageCapture(t);const blob=await Promise.race([ic.takePhoto(),new Promise((_,j)=>setTimeout(j,2500))]);return await createImageBitmap(blob)}catch(e){return null}}
-function after(side){
-  if(side==='b'&&SC.side==='f'&&!S.f.src){smsg('That was the back ✓  Now show the front');SC.ok=0;SC.prev=null;SC.quad=null;SC.good=false;setTimeout(()=>{if(!SC.on)return;SC.busy=false},1600);return}
-  if(side==='f'&&!S.b.src){smsg('Front captured ✓  Now flip the card over');SC.ok=0;SC.prev=null;SC.quad=null;SC.good=false;setTimeout(()=>{if(!SC.on)return;SC.side='b';sideTag();SC.busy=false},1600)}
-  else{smsg(side==='f'?'Front captured ✓':'Back captured ✓');setTimeout(()=>{stopScan();setSide(side==='b'&&S.f.src?'f':side)},700)}}
-$('#shot').onclick=()=>{if(SC.on&&!SC.busy)capture()};$('#sx').onclick=stopScan;
-addEventListener('keydown',e=>{if(e.key==='Escape'&&SC.on)stopScan()});
+
 // ---------- Pokémon card identification ----------
 let SAMPLE=null;
 if(window.claude&&claude.use)claude.use('sample').then(async s=>{if(!s)return;const l=await s.limits().catch(()=>null);if(l&&l.images){SAMPLE=s;if(S.f.r&&!S.ident&&!idWait)autoId();else idUI()}}).catch(()=>{});
@@ -912,7 +1361,7 @@ function idUI(){
     const v=I.match||{},stp=Array.isArray(I.stamps)&&I.stamps.length?I.stamps.join(', '):I.stamp||null,row=(k,l)=>{if(k==='stamp')return stp?`<dt>${l}</dt><dd class="stamp">${esc(stp)}</dd>`:'';if(k==='variant'&&stp&&I.variant&&I.variant.toLowerCase().includes(String(stp).toLowerCase().split(',')[0]))return'';const val=v[k]&&k!=='number'?v[k]:I[k];return val?`<dt>${l}</dt><dd>${esc(val)}</dd>`:''};
     dl.innerHTML=FIELDS.map(([k,l])=>row(k,l)).join('')+(v.price?`<dt>Market</dt><dd>~$${esc(v.price)}</dd>`:'');
     if(I.source==='you'){st.textContent='Entered by you';st.className='idst'}else{const c=I.confidence==='high'?'h':I.confidence==='medium'?'m':'l';st.className='idst '+c;st.textContent=v.id?'Verified match':({h:'High',m:'Medium',l:'Low'}[c]+' confidence')}
-    if(I.read&&I.source!=='you')msg.textContent='Read: '+I.read;
+
     fix.textContent='Not correct? Fix it';return}
   if(I&&I.pokemon===false){n.textContent='Not recognised as a Pokémon card';msg.textContent='Enter the details yourself, or try a sharper photo of the front.';fix.textContent='Enter card details';return}
   n.textContent='Card not identified';msg.textContent=idErr||(idAvail()?'':'Automatic identification works inside Claude, or on your own copy with the proxy set up.');fix.textContent='Enter card details';
@@ -960,6 +1409,11 @@ function borderGrid(side){
 async function askVision(prompt,blobs){
   if(SAMPLE)return SAMPLE.json(prompt,{images:blobs});
   const b64=await Promise.all(blobs.map(b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)})));
+  // same photo, same answer: replies are kept per exact image + question, so checking a card twice never changes its grade
+  const vk=hstr(prompt+'|'+b64.join('|')),vc=store.get('vc',{});if(vc[vk])return vc[vk].v;
+  const j0=await askVisionNet(prompt,b64);vc[vk]={v:j0};const ks=Object.keys(vc);if(ks.length>150)delete vc[ks[0]];store.set('vc',vc);return j0}
+function hstr(t){let h=0x811c9dc5,g=7;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);h=Math.imul(h^c,16777619);g=Math.imul(g^c,2246822519)}return(h>>>0).toString(36)+(g>>>0).toString(36)+t.length.toString(36)}
+async function askVisionNet(prompt,b64){
   let r;try{r=await fetch(cfg.proxy+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images:b64}),signal:AbortSignal.timeout(150000)})}catch(err){throw{message:err&&err.name==='TimeoutError'?'the AI took too long':'couldn\'t reach the proxy'}}const j=await r.json().catch(()=>({error:'bad reply from the proxy (HTTP '+r.status+')'}));if(!r.ok||j.error)throw{message:j.error||('HTTP '+r.status)};return j}
 async function aiBorders(side){return;
   const sd=S[side];if(!sd.r||!idAvail())return;const job=sd.r;touched[side]=new Set();AIB[side]={state:'busy'};results();
@@ -973,13 +1427,106 @@ const r2c=(r,s,c)=>r.cands[s].find(q=>Math.abs(q.pos-c.pos)<1e-6)||c;
 function fillName(){const I=S.ident;if(!I||!I.name)return;const sts=Array.isArray(I.stamps)&&I.stamps.length?I.stamps.join(', ')+' stamp':I.stamp?I.stamp+' stamp':null,nm=[I.name,I.match&&I.match.set||I.set,I.number,sts].filter(Boolean).join(' · ');nameNow=nm;
   if(savedId){const L=store.get('mine',[]),c=L.find(x=>x.id===savedId);if(c){c.card=I;c.name=nm;store.set('mine',L);mine()}}}
 $('#idretry').onclick=e=>{e.preventDefault();autoId()};
-$('#idfix').onclick=e=>{e.preventDefault();const f=$('#idform'),I=S.ident||{};for(const k of['name','set','number','variant','year'])f.elements[k].value=I[k]??'';f.elements.stamp.value=Array.isArray(I.stamps)?I.stamps.join(', '):I.stamp||'';f.hidden=false;f.elements.name.focus()};
+$('#idname').addEventListener('click',()=>{if(S.f.r)$('#idfix').click()});$('#idfix').onclick=e=>{e.preventDefault();const f=$('#idform'),I=S.ident||{};for(const k of['name','set','number','variant','year'])f.elements[k].value=I[k]??'';f.elements.stamp.value=Array.isArray(I.stamps)?I.stamps.join(', '):I.stamp||'';f.hidden=false;f.elements.name.focus()};
 $('#idcancel').onclick=()=>{$('#idform').hidden=true};
 $('#idform').onsubmit=async e=>{e.preventDefault();const f=e.target,v=k=>f.elements[k].value.trim().slice(0,80)||null;
   const stv=v('stamp');S.ident={pokemon:true,name:v('name'),set:v('set'),number:v('number'),variant:v('variant'),year:v('year'),stamps:stv?stv.split(/\s*,\s*/).filter(Boolean):[],source:'you',correctedFrom:S.ident&&S.ident.source==='auto'?{name:S.ident.name,set:S.ident.set,number:S.ident.number}:undefined};
   f.hidden=true;fillName();idUI();
   lookupMatch()};
-$('#pf').onclick=()=>setSide('f');$('#pb').onclick=()=>setSide('b');
+$('#pf').onclick=e=>mapTap('f',e);$('#pb').onclick=e=>mapTap('b',e);$('#toAdjust').onclick=()=>setStage(2);
+// ---------- stages: 1 add a card · 2 adjust the lines · 3 grade report ----------
+var stage=1;
+function setStage(n){if(n===3&&!(S.f.src||S.b.src))n=1;const was=stage;stage=n;document.body.dataset.stage=n;
+  for(const b of document.querySelectorAll('#steps [data-go]'))b.classList.toggle('on',+b.dataset.go===n);
+  if(n!==2&&sel!=null){sel=null}if(n!==2&&corners)setCorners(false);
+  if(n===2)requestAnimationFrame(()=>draw());if(n===3)requestAnimationFrame(()=>{reportUI();idThumb&&idThumb();logSync()});if(n===4)renderLog();if(n===1)logCount();
+  if(was!==n)scrollTo({top:0,behavior:'instant'in document.documentElement.style?'instant':'auto'})}
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)setStage(+b.dataset.go)});
+$('#newc').onclick=()=>{newCard();setStage(1)};
+$('#toReport').onclick=()=>setStage(3);
+document.body.dataset.stage=1;
+// ================= camera scanner: front → check → back → check → adjust → report =================
+const SCN={step:'f',stream:null,blobs:{},timer:0,ok:0,prev:null,ori:null,oriT:0};
+function onOri(e){if(e.beta==null)return;SCN.ori={b:e.beta,g:e.gamma};SCN.oriT=Date.now()}
+function scLevel(){const o=SCN.ori,has=o&&Date.now()-SCN.oriT<1500;for(const el of document.querySelectorAll('.lvl'))el.classList.toggle('off',!has);if(!has)return null;
+  // phone flat above the card: front/back tilt (beta) and side tilt (gamma) both near 0
+  const b=Math.max(-1,Math.min(1,o.b/15)),g=Math.max(-1,Math.min(1,o.g/15));
+  for(const el of document.querySelectorAll('.lvl-h b'))el.style.left=(33+g*33)+'%';for(const el of document.querySelectorAll('.lvl-v b'))el.style.top=(33+b*33)+'%';
+  return Math.abs(o.b)<5&&Math.abs(o.g)<5}
+const SCM_DEF='Align your card within the frame and use the level guides to keep your phone perfectly straight.';
+function scStepUI(){const f=SCN.step==='f';$('#scs1').className=f?'on':'done';$('#scs2').className=f?'':'on';$('#sct').textContent=f?'Scan front side':'Scan back side';
+  $('#scm').textContent=SCM_DEF;$('#scskip').hidden=f;$('#scring').style.strokeDashoffset=182}
+async function openScanner(){try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch(e){}
+  addEventListener('deviceorientation',onOri);SCN.blobs={};SCN.step='f';$('#scan').hidden=false;lockPage(true);scStepUI();scStart()}
+async function scStart(){$('#screv').hidden=true;SCN.ok=0;SCN.prev=null;
+  if(!SCN.stream){try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('none');
+      SCN.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false});
+      const v=$('#scv');v.srcObject=SCN.stream;await v.play().catch(()=>{});$('#scnocam').hidden=true}
+    catch(e){$('#scnocam').hidden=false;$('#scnot').textContent=e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow it in your browser settings, or use your phone’s camera instead.':'The live camera isn’t available here. Use your phone’s camera instead: the same checks run on the photo.';return}}
+  clearTimeout(SCN.timer);SCN.timer=setTimeout(scTick,300)}
+function scStop(){clearTimeout(SCN.timer);if(SCN.stream){SCN.stream.getTracks().forEach(t=>t.stop());SCN.stream=null}$('#scv').srcObject=null}
+function closeScanner(){scStop();$('#scan').hidden=true;$('#scan').classList.remove('found','level');lockPage(false);removeEventListener('deviceorientation',onOri)}
+// the frame's rectangle in video pixels (the video fills the view, cropped like object-fit: cover)
+function scFrameRect(pad){const v=$('#scv'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return null;const R=$('#scview').getBoundingClientRect(),F=$('#scf').getBoundingClientRect(),k=Math.max(R.width/vw,R.height/vh),ox=(R.width-vw*k)/2,oy=(R.height-vh*k)/2;
+  let x=(F.left-R.left-ox)/k,y=(F.top-R.top-oy)/k,w=F.width/k,h=F.height/k;x-=w*pad;y-=h*pad;w*=1+2*pad;h*=1+2*pad;x=Math.max(0,x);y=Math.max(0,y);w=Math.min(vw-x,w);h=Math.min(vh-y,h);return{x,y,w,h}}
+function scTick(){if($('#scan').hidden||!$('#screv').hidden||!SCN.stream)return;const v=$('#scv'),fr=scFrameRect(.15);let found=false,steady=false;
+  if(fr&&v.readyState>=2){const H=300,W=Math.round(H*fr.w/fr.h),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,fr.x,fr.y,fr.w,fr.h,0,0,W,H);const D=x.getImageData(0,0,W,H);
+    try{const f=CC.findCard(D,CC.SIZES[cfg.size]||CC.SIZES.std);if(f&&f.c&&f.c.length===4&&(f.support==null||f.support>=.45)&&!f.tight){let a=0;for(let i=0;i<4;i++){const p=f.c[i],q=f.c[(i+1)%4];a+=p.x*q.y-q.x*p.y}a=Math.abs(a)/2/(W*H);found=a>.3&&a<.97}}catch(e){}
+    const g=new Float32Array(192);for(let j=0;j<16;j++)for(let i=0;i<12;i++){const k=((j*H/16|0)*W+(i*W/12|0))*4;g[j*12+i]=D.data[k]+D.data[k+1]+D.data[k+2]}
+    if(SCN.prev){let d=0;for(let i=0;i<192;i++)d+=Math.abs(g[i]-SCN.prev[i]);steady=d/192<18}SCN.prev=g}
+  const lv=scLevel(),flat=lv!==false;$('#scan').classList.toggle('found',found);$('#scan').classList.toggle('level',lv===true);
+  $('#scm').textContent=!found?SCM_DEF:!flat?'Tilt the phone until the guides turn blue.':!steady?'Hold still…':'Hold still, taking the photo…';
+  SCN.ok=found&&flat&&steady?SCN.ok+1:0;$('#scring').style.strokeDashoffset=182-182*Math.min(1,SCN.ok/3);
+  if(SCN.ok>=3){scShoot();return}SCN.timer=setTimeout(scTick,450)}
+function scShoot(){const v=$('#scv');if(!SCN.stream||!v.videoWidth){if(!$('#scnocam').hidden)$('#scfile').click();return}clearTimeout(SCN.timer);const fr=scFrameRect(.15),c=document.createElement('canvas');c.width=Math.round(fr.w);c.height=Math.round(fr.h);c.getContext('2d').drawImage(v,fr.x,fr.y,fr.w,fr.h,0,0,c.width,c.height);
+  c.toBlob(b=>scReview(b),'image/jpeg',.92)}
+async function scReview(blob){if(!blob)return;SCN.cur=blob;const rv=$('#screv');rv.hidden=false;$('#srt').textContent='Checking the photo…';$('#srs').textContent='';$('#scchk').textContent='';$('#scchk').className='sc-verdict';$('#scok').hidden=true;const u=URL.createObjectURL(blob);$('#scimg').src=u;
+  let r=null,q=null,bs=null;try{const im=await blobImg(blob),{D}=smallData(im,1400);r=CC.analyze(D,{size:cfg.size});q=CC.photoQuality(r);bs=CC.backScore(r)}catch(e){}
+  const iss=k=>q&&q.issues.find(i=>i.k===k),f=SCN.step==='f',block=[],soft=[];
+  // must retake: no card, wrong side, very blurry or far too little detail
+  if(!r||!(r.support==null||r.support>=.45)||r.tight)block.push('the card’s edges aren’t clear. Use a plain background');
+  if(bs&&(f?bs.back:bs.front))block.push(f?'this is the back of the card. Turn it over':'this is the front of the card. Turn it over');
+  if(q&&q.edgeMm!=null&&q.edgeMm>.8)block.push('the photo is blurry. Hold still');
+  if(q&&q.ppm<6)block.push('the card is too small. Move closer');
+  // usable, could be better
+  if(!block.length){if(iss('blur'))soft.push('slightly blurry');if(iss('glare'))soft.push('glare on the card');if(iss('angle'))soft.push('taken at an angle');if(iss('res'))soft.push('a bit far away')}
+  const st=block.length?'bad':soft.length?'meh':'good';
+  $('#srt').textContent=st==='bad'?'Retake needed':st==='meh'?'Scan could be better':'Scan completed 👌';$('#srs').textContent=st==='good'?'Please confirm it or retake':st==='meh'?'You can still use it':'';
+  $('#scchk').className='sc-verdict '+st;
+  $('#scchk').textContent=st==='bad'?block[0][0].toUpperCase()+block[0].slice(1)+'.':st==='meh'?'Usable, but '+soft.join(' and ')+'. A retake gives a more accurate grade.':'';
+  $('#scok').hidden=st==='bad';$('#scok').classList.toggle('warn',st==='meh');$('#scre').classList.toggle('prim',st!=='good');$('#scok').textContent=st==='meh'?'Use it anyway':'Confirm scan'}
+async function scConfirm(){SCN.blobs[SCN.step]=SCN.cur;if(SCN.step==='f'){SCN.step='b';scStepUI();scStart();return}scFinish()}
+async function scFinish(){const B=SCN.blobs;closeScanner();if(!B.f&&!B.b)return;newCard();await loadBlob(B.f||B.b,'f',{keep:true});if(B.f&&B.b)await loadBlob(B.b,'b',{keep:true});fixSides();setSide(S.f.src?'f':'b');setStage(2)}
+$('#escan').onclick=openScanner;$('#scx').onclick=closeScanner;$('#scshot').onclick=scShoot;$('#scre').onclick=()=>scStart();$('#scok').onclick=scConfirm;$('#scskip').onclick=scFinish;
+$('#scopen').onclick=()=>$('#scfile').click();$('#scfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scReview(f)};
+// ================= grading log: every graded card, with its photos, on this device =================
+const LDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('cc-log',1);r.onupgradeneeded=()=>r.result.createObjectStore('log',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('log',mode),q=fn(t.objectStore('log'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  put(v){return this.tx('readwrite',s=>s.put(v))},get(id){return this.tx('readonly',s=>s.get(id))},all(){return this.tx('readonly',s=>s.getAll())}};
+const canvasBlob=(c,max=1600)=>{const k=Math.min(1,max/Math.max(c.width,c.height)),t=document.createElement('canvas');t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return new Promise(r=>t.toBlob(r,'image/jpeg',.86))};
+function cardThumb(){const sd=S.f.r?S.f:S.b;if(!sd.r)return'';const r=sd.r,t=document.createElement('canvas');t.width=112;t.height=156;t.getContext('2d').drawImage(sd.rc,r.pad,r.pad,r.W,r.H,0,0,112,156);return t.toDataURL('image/jpeg',.8)}
+let logT=0;function logSync(){clearTimeout(logT);logT=setTimeout(logSave,700)}
+async function logSave(){try{if(stage!==3)return;const e=estimate();if(!e)return;const I=S.ident||{},M=I.match||{};
+  if(!S.logId)S.logId='g'+Date.now().toString(36);const id=S.logId,old=await LDB.get(id)||{};
+  for(const sd of['f','b'])if(S[sd].src&&!old['has'+sd]){await LDB.put({id:id+'|'+sd,blob:await canvasBlob(S[sd].src)});old['has'+sd]=true}
+  await LDB.put({...old,id,t:old.t||Date.now(),u:Date.now(),name:I.name||'',sub:[M.set||I.set,M.number||I.number].filter(Boolean).join(' · '),est:e.psa,subs:{c:e.cent,co:e.k.co,ed:e.k.ed,su:e.k.su},
+    others:e.others,thumb:cardThumb(),proc:!!(e.k.busy||idWait),hasf:!!old.hasf,hasb:!!old.hasb});logCount()}catch(err){}}
+async function logList(){try{return(await LDB.all()).filter(x=>!String(x.id).includes('|')).sort((a,b)=>b.t-a.t)}catch(e){return[]}}
+async function logCount(){const L=await logList(),b=$('#openlog');b.hidden=!L.length;b.textContent=`Grading log · ${L.length} card${L.length===1?'':'s'}`}
+async function renderLog(){const L=await logList(),n=L.length,pend=L.filter(x=>x.proc).length;
+  $('#logc').innerHTML=`${n} card${n===1?'':'s'} graded<small>${pend?`${pend} still checking corners, edges and surface · `:''}Saved with their photos on this device.</small>`;
+  const ago=t=>{const m=(Date.now()-t)/6e4;return m<1?'Just now':m<60?`${m|0} min ago`:m<1440?`${m/60|0} h ago`:new Date(t).toLocaleDateString()};
+  $('#logl').innerHTML=n?L.map(x=>`<li class="lgi ${x.proc?'proc':''}" data-id="${esc(x.id)}" role="button" tabindex="0"><img src="${x.thumb||''}" alt=""><div><div class="lt">${esc(x.name||'Unidentified card')}</div><div class="ls">${esc([x.sub,ago(x.u||x.t)].filter(Boolean).join(' · '))}</div>
+    <div class="lgbar"><i style="width:${x.proc?66:100}%"></i></div><div class="lgst"><span class="ok">Prepare</span><span class="${x.proc?'':'ok'}">${x.proc?'Processing…':'Processing'}</span><span class="${x.proc?'':'ok'}">Completed</span></div></div>
+    <div class="lgg ${gcls(x.est)}"><small>PSA</small><b>${x.est??'–'}</b></div></li>`).join(''):'<li class="lge">Cards you grade appear here, with their photos and grade.</li>'}
+async function openLogItem(id,li){const x=await LDB.get(id);if(!x)return;if(li){li.classList.add('opening');const st=li.querySelector('.ls');if(st)st.textContent='Opening…'}newCard();S.logId=id;const f=x.hasf&&await LDB.get(id+'|f'),b=x.hasb&&await LDB.get(id+'|b');
+  if(f)await loadBlob(f.blob,'f',{keep:true});if(b)await loadBlob(b.blob,'b',{keep:true});S.logId=id;setSide(f?'f':'b');setStage(3)}
+$('#logl').addEventListener('click',e=>{const li=e.target.closest('.lgi');if(li&&!li.classList.contains('opening'))openLogItem(li.dataset.id,li)});
+$('#logl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.lgi'))e.target.click()});
+$('#openlog').onclick=()=>setStage(4);$('#loghd').onclick=()=>setStage(4);$('#logback').onclick=()=>setStage(S.f.src||S.b.src?3:1);
+logCount();
+
+$('#msg').addEventListener('click',()=>say(''));
 $('#fupf').onclick=e=>{e.stopPropagation();pick('f')};$('#fupb').onclick=e=>{e.stopPropagation();pick('b')};
 function render(resetView){const sd=S[cur];if(sd.r&&!corners){if(resetView||!target)goView(zoom?zoomView(sd.r,zoom):fullView(sd.r),true)}draw();results()}
 addEventListener('resize',()=>{draw()});
@@ -987,6 +1534,10 @@ addEventListener('resize',()=>{draw()});
 // ---------- standards ----------
 const fq=r=>r==null?'—':Array.isArray(r)?(r[0]===r[1]?`${r[0]}/${100-r[0]}`:`${r[0]}/${100-r[0]} + ${r[1]}/${100-r[1]}`):`${r}/${+(100-r).toFixed(1)}`;
 const fb=r=>r==null?'—':typeof r==='object'?fq(r[cfg.ctype]):r===99?'sliver':r===100?'any':fq(r);
+function openStd(){$('#gsn').textContent='Grading standards';
+  $('#gsb').innerHTML=CC.GRADERS.map(g=>`<section class="gsc"><h4>${esc(g.name)}</h4><table><thead><tr><th>Grade</th><th>Front</th><th>Back</th></tr></thead><tbody>${g.g.map(r=>`<tr><td>${esc(r[0]+(r[1]?' '+r[1]:''))}</td><td>${fq(r[2])}</td><td>${fb(r[3])}</td></tr>`).join('')}</tbody></table>${g.note?`<p class="gsn">${esc(g.note)}</p>`:''}${g.src?`<a class="gss-src" href="${esc(g.src)}" target="_blank" rel="noopener">Official source</a>`:''}</section>`).join('');
+  $('#gs').hidden=false;$('#gs .gss').scrollTop=0;lockPage(true)}
+function closeStd(){$('#gs').hidden=true;lockPage(false)}
 function std(){$('#std').innerHTML=CC.GRADERS.map(g=>`<div><h3>${g.name} <a href="${g.src}" target="_blank" rel="noopener" style="font-size:12px;font-weight:600">source</a></h3><table><thead><tr><th>Grade</th><th>Front</th><th>Back</th></tr></thead><tbody>${g.g.map(r=>`<tr><td>${esc(r[0]+(r[1]?' '+r[1]:''))}</td><td>${fq(r[2])}</td><td>${fb(r[3])}</td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:6px">${esc(g.note)}</p></div>`).join('')}
 
 // ---------- sample cards (synthetic, known borders) ----------
