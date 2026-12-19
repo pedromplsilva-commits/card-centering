@@ -54,7 +54,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
       <h3 id="dtl">Import from a listing</h3><p class="mut">Paste an eBay or Vinted link. The clearest front and back photos are picked for you.</p>
       <form id="lf"><div class="fld"><input id="lu" type="url" inputmode="url" placeholder="https://www.ebay.com/itm/…" aria-label="Listing link" autocomplete="off"><button type="button" id="lclr" class="clr" aria-label="Clear link" hidden>×</button></div><button class="pri">Import</button></form>
       <p id="dmsg" class="dmsg"></p></div></div>
-<div id="gs" class="dv" hidden><div class="dvbd" id="gsbd"></div><div class="dvs gss" role="dialog" aria-modal="true" aria-labelledby="gsn"><button type="button" class="dvx" id="gsx" aria-label="Close">×</button><h3 id="gsn"></h3><p class="gsi">Centering: the wider border’s share of two opposite borders.</p><div id="gsb"></div></div></div>
+<div id="gs" class="dv gsv" hidden><div class="dvbd" id="gsbd"></div><div class="dvs gss" role="dialog" aria-modal="true" aria-labelledby="gsn"><div class="gsh"><span class="gsg" aria-hidden="true"></span><h3 id="gsn"></h3><p class="gsi">Centering: the wider border’s share of two opposite borders.</p><button type="button" class="dvx" id="gsx" aria-label="Close">×</button></div><div id="gsb"></div></div></div>
 <div id="dv" class="dv" hidden><div class="dvbd" id="dvbd"></div><div class="dvs" role="dialog" aria-modal="true" aria-labelledby="dvn"><button type="button" class="dvx" id="dvx" aria-label="Close">×</button><canvas id="dvc"></canvas><div class="dvt"><span class="dic" id="dvi"></span><div><b id="dvn"></b><small id="dvm"></small></div></div><div class="dvnav"><button type="button" id="dvp" aria-label="Previous defect">‹</button><span id="dvk"></span><button type="button" id="dvnx" aria-label="Next defect">›</button></div><button type="button" class="dvno" id="dvno">Not damage</button></div></div>
 
 <style>
@@ -158,6 +158,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap
 .rr .tr{position:relative;height:6px;margin-top:10px;border-radius:3px;background:var(--soft)}
 .rr .zn{position:absolute;top:0;bottom:0;border-radius:3px;background:light-dark(#cdeed9,#1f4d33)}.rr .mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ln)}
 .rr .dot{position:absolute;top:50%;width:6px;height:18px;margin:-9px 0 0 -3px;border-radius:3px;background:var(--ink);box-shadow:0 0 0 2px var(--card)}.rr .dot.out{background:#e8890c}
+.cside+.cside{margin-top:14px;padding-top:12px;border-top:1px solid var(--ln)}.csh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:2px}.csh b{font-size:15px;font-weight:800}.csh span{font-size:13px;font-weight:700;color:var(--mut)}.cnote{margin:10px 0 0;font-size:13px;color:var(--mut)}
 .rr .ends{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;font-weight:700;color:var(--mut)}
 .whb{border-top:1px solid var(--ln);padding:12px 16px 14px;font-size:13px;line-height:1.35}.whb[hidden]{display:none}
 .whb .wt{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800}.whb .wt i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#e8890c;color:#fff;font-style:normal;font-size:12px;font-weight:900}
@@ -463,7 +464,13 @@ body[data-stage="4"] .logv{display:block}body[data-stage="4"] .res,body[data-sta
 .gss h3{margin:4px 48px 4px 0;font-size:19px}.gsi{margin:0 0 12px;font-size:13px;color:var(--mut)}
 .gss table{width:100%;border-collapse:collapse;font-size:14px}.gss th{text-align:left;font-size:12px;color:var(--mut);font-weight:800;padding:6px 0;border-bottom:1px solid var(--ln)}.gss td{padding:9px 0;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
 .gsn{margin:12px 0 0;font-size:13px;color:var(--mut);line-height:1.45}.gss-src{display:inline-block;margin-top:10px;font-size:13px;font-weight:700;color:var(--ink)}
-.gss{max-height:84vh;overflow:auto}.gsc{padding:14px 0 4px;border-top:1px solid var(--ln)}.gsc:first-child{border-top:0;padding-top:4px}.gsc h4{margin:0 0 4px;font-size:16px}
+/* grading standards: a medium sheet over a dimmed page; the title and close stay fixed, only the tables scroll */
+.gsv .dvbd{background:rgba(10,10,12,.55);-webkit-backdrop-filter:none;backdrop-filter:none}
+.gss{display:flex;flex-direction:column;height:60vh;height:60dvh;max-height:620px;min-height:320px;overflow:hidden;padding:0}
+.gsh{position:relative;flex:none;padding:8px 16px 10px;border-bottom:1px solid var(--ln)}
+.gsh .gsg{display:block;width:40px;height:5px;border-radius:3px;background:var(--ln);margin:0 auto 10px}
+.gsh h3{margin:0 48px 2px 0}.gsh .gsi{margin:0}.gsh .dvx{position:absolute;top:16px;right:12px}
+#gsb{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 16px max(20px,env(safe-area-inset-bottom))}.gsc{padding:14px 0 4px;border-top:1px solid var(--ln)}.gsc:first-child{border-top:0;padding-top:4px}.gsc h4{margin:0 0 4px;font-size:16px}
 .gsall{display:block;margin:12px auto 0;font-size:14px}
 
 /* header buttons with labels */
@@ -1043,17 +1050,19 @@ $('#ofee').value=cfg.fee;$('#ofee').onchange=e=>{const v=parseFloat(String(e.tar
 $('#omt').onchange=e=>{cfg.method=e.target.value;store.set('m2',cfg.method);render()};
 
 // ---------- results ----------
-const pr=v=>`${Math.round(v)}/${100-Math.round(v)}`;
+const pr=v=>{const w=Math.round(Math.max(v,100-v));return`${w}/${100-w}`};// wider border first, as the graders write it
 const PSA=()=>CC.GRADERS.find(g=>g.id==='psa');
 const psaLim=side=>PSA().g[0][side==='f'?2:3];
 function psaAxis(w,side){const G=PSA().g,k=side==='f'?2:3;for(const r of G)if(r[k]!=null&&Math.round(w)<=r[k])return r[0];return G[G.length-1][0]}
 function results(){
   const mf=S.f.r?CC.measure(S.f.r,cfg.method):null,mb=S.b.r?CC.measure(S.b.r,cfg.method):null,m=cur==='f'?mf:mb;
   const chip=s=>`<button class="chip" data-s="${s}" aria-pressed="${zoom===s}"><small>${NM[s]}</small><b>${m?m.mm[s].toFixed(2):'—'}</b><small>mm</small></button>`;
-  // one row per axis: the ratio, and where it sits against PSA's 10 zone (green); the dot is the first side's share
-  const ax=(a,b,t,sh)=>{const lim=psaLim(cur),w=Math.max(sh,100-sh),inz=Math.round(w)<=lim,pos=Math.max(2,Math.min(98,50+(sh-50)*(50/Math.max(lim-50+10,15))));const zl=50-(lim-50)*(50/Math.max(lim-50+10,15));
-    return`<div class="rr"><div class="rh"><small>${t}</small><b>${m?pr(w):'—'}</b></div>${m?`<div class="tr" title="PSA 10 zone up to ${lim}/${100-lim}"><span class="zn" style="left:${zl}%;right:${zl}%"></span><span class="mid"></span><span class="dot${inz?'':' out'}" style="left:${pos}%"></span></div><div class="ends"><span>${NM[a]}</span><span>${NM[b]}</span></div>`:''}</div>`};
-  $('#chips').innerHTML=m?ax('L','R','Left / Right',m.pl)+ax('T','B','Top / Bottom',m.pt):'';
+  // Centering panel: both sides, one row per axis. The ratio shown is the one graded; the green zone is PSA's 10 limit for that side
+  const ax=(mm,side,a,b,t,sh)=>{const lim=psaLim(side),w=Math.max(sh,100-sh),inz=Math.round(w)<=lim,sc=50/Math.max(lim-50+10,15),pos=Math.max(2,Math.min(98,50+(sh-50)*sc)),zl=Math.max(0,50-(lim-50)*sc);
+    return`<div class="rr"><div class="rh"><small>${t}</small><b>${pr(w)}</b></div><div class="tr" title="PSA 10 zone up to ${lim}/${100-lim}"><span class="zn" style="left:${zl}%;right:${zl}%"></span><span class="mid"></span><span class="dot${inz?'':' out'}" style="left:${pos}%"></span></div><div class="ends"><span>${NM[a]}</span><span>${NM[b]}</span></div></div>`};
+  const sideBlock=(mm,side)=>{const nm=side==='f'?'Front':'Back',g=CC.grade(side==='f'?mm:null,side==='b'?mm:null,{cardType:cfg.ctype,graders:['psa']})[0],lab=g&&(side==='f'?g.front:g.back);
+    return`<div class="cside"><div class="csh"><b>${nm}</b>${lab?`<span>PSA ${esc(lab.split(' ')[0])} on the ${nm.toLowerCase()}</span>`:''}</div>${ax(mm,side,'L','R','Left / Right',mm.sl)}${ax(mm,side,'T','B','Top / Bottom',mm.st)}</div>`};
+  $('#chips').innerHTML=[mf&&sideBlock(mf,'f'),mb&&sideBlock(mb,'b')].filter(Boolean).join('')+(mf||mb?`<p class="cnote">${mf&&mb?'The lower of the two sides sets the centering grade.':mf?'Add the back to check its centering too.':'Add the front to check its centering too.'}</p>`:'');
   $('#dkTools').hidden=corners;$('#dkNudge').hidden=corners||!sel;$('#dkCorners').hidden=!corners;$('#dock').classList.toggle('off',!corners&&!sel);
   if(sel&&m)$('#flab').innerHTML=`${NM[sel.s]} ${sel.w==='o'?'card edge':'border'}<b>${m.mm[sel.s].toFixed(2)} mm</b>`;
   const ab=AIB[cur];$('#hint').textContent=ab&&ab.state==='busy'&&!sel&&!corners?'AI is checking the borders…':ab&&ab.state==='done'&&!sel&&!corners&&!zoom?(ab.moved?`AI corrected ${ab.moved} border${ab.moved>1?'s':''}. Drag a tab to adjust.`:'AI confirmed the borders. Drag a tab to adjust.'):corners?'':sel?'Fine-tune with − / +, or keep dragging.':zoom?'Tap the measurement again to zoom out.':'Drag a tab to move a line.';
@@ -1061,7 +1070,7 @@ function results(){
   const G=CC.grade(mf,mb,{cardType:cfg.ctype});
   lastG=G;companiesUI();
   verdict(G,mf,mb);if(savedId)syncSaved();mine();idUI();
-  const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#chips','#dock','#under','#tbar'])$(q).style.display=hc?'':'none';
+  const hf=!!S.f.src,hb=!!S.b.src,hc=!!S[cur].src;for(const q of['#dock','#under','#tbar'])$(q).style.display=hc?'':'none';$('#chips').style.display=hf||hb?'':'none';
   $('#basis').textContent=hf&&hb?'':hf?'front only':hb?'back only':'';
   $('#fupf').hidden=hf;$('#fupb').hidden=hb;
   $('#fileb').textContent=!hf?'Upload front':!hb?'Upload back':`Replace ${cur==='f'?'front':'back'}`;
@@ -1074,7 +1083,7 @@ const any=hf||hb;if(!any&&stage!==1&&stage!==4)setStage(1);else if(any&&stage===
 function tileThumb(side){const c=$(side==='f'?'#tcf':'#tcb'),sd=S[side];if(!sd.r||!sd.rc)return;const key=sd.r;if(c._k===key)return;c._k=key;const dpr=devicePixelRatio||1;c.width=37*dpr;c.height=52*dpr;const x=c.getContext('2d'),r=sd.r;x.imageSmoothingQuality='high';x.drawImage(sd.rc,r.pad,r.pad,r.W,r.H,0,0,c.width,c.height)}
 function thumb(side,m){const fig=$(side==='f'?'#pf':'#pb'),c=fig.querySelector('canvas'),sd=S[side];fig.classList.toggle('on',cur===side);
   const dpr=devicePixelRatio||1,w=c.clientWidth||150,h=Math.round(w*94/69);c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
-  fig.querySelector('span').textContent=m?`${pr(m.pl)} · ${pr(m.pt)}`:'';
+  fig.querySelector('span').textContent=m?`${pr(m.sl)} · ${pr(m.st)}`:'';
   if(!sd.r){x.fillStyle=getComputedStyle(document.body).getPropertyValue('--ln');x.setLineDash([6*dpr,5*dpr]);x.strokeStyle=x.fillStyle;x.lineWidth=2*dpr;x.beginPath();x.roundRect(14*dpr,14*dpr,c.width-28*dpr,c.height-28*dpr,10*dpr);x.stroke();return}
   const r=sd.r,mg=3*r.ppm,ox=r.pad-mg,oy=r.pad-mg,vw=r.W+2*mg,vh=r.H+2*mg,k=c.width/vw;x.imageSmoothingQuality='high';x.drawImage(sd.rc,ox,oy,vw,vh,0,0,c.width,c.height);
   const X=v=>(v-ox)*k,Y=v=>(v-oy)*k,l=r.lines;x.lineWidth=2*dpr;x.strokeStyle='#16d6f0';x.strokeRect(X(l.L.o),Y(l.T.o),X(l.R.o)-X(l.L.o),Y(l.B.o)-Y(l.T.o));x.strokeStyle='#ff2d8a';x.strokeRect(X(l.L.i),Y(l.T.i),X(l.R.i)-X(l.L.i),Y(l.B.i)-Y(l.T.i));
@@ -1099,7 +1108,7 @@ function candidate(){const mf=S.f.r&&CC.measure(S.f.r,cfg.method),mb=S.b.r&&CC.m
   return{G,psa,tens,mf,mb,great:psa.top&&!!mb&&!!mf&&!low,good:(psa.top||tens.length>0||psa.bestIdx===1)&&!low}}
 function snapItem(status){const c=candidate();if(!c)return null;const{G,psa,mf,mb,tens}=c;
   return{id:Date.now(),status,card:S.ident||null,front:mf?CC.summary(S.f.r,mf):null,back:mb?CC.summary(S.b.r,mb):null,name:(nameNow||'').slice(0,80),date:new Date().toLocaleDateString(),
-    ratios:[mf&&`F ${pr(mf.pl)} · ${pr(mf.pt)}`,mb&&`B ${pr(mb.pl)} · ${pr(mb.pt)}`].filter(Boolean).join('  '),psa:psa.best.split(' ')[0],top:psa.top,tens,img:snap(),grades:(()=>{const e=estimate();return G.map(g=>{const r=e&&e.by[g.id];return[g.name,r?String(r.v):g.best]})})(),backChecked:!!mb,est:(estimate()||{}).psa??null}}
+    ratios:[mf&&`F ${pr(mf.sl)} · ${pr(mf.st)}`,mb&&`B ${pr(mb.sl)} · ${pr(mb.st)}`].filter(Boolean).join('  '),psa:psa.best.split(' ')[0],top:psa.top,tens,img:snap(),grades:(()=>{const e=estimate();return G.map(g=>{const r=e&&e.by[g.id];return[g.name,r?String(r.v):g.best]})})(),backChecked:!!mb,est:(estimate()||{}).psa??null}}
 function addCurrent(status){const L=store.get('mine',[]),it=snapItem(status);if(!it)return;const i=savedId?L.findIndex(c=>c.id===savedId):-1;
   if(i>=0){it.id=savedId;it.status=status==='saved'?(L[i].status||'saved'):status;it.actual=L[i].actual;L[i]=it}else{L.unshift(it);savedId=it.id}
   store.set('mine',L.slice(0,80));if(status==='toGrade'){flt='toGrade';store.set('flt',flt)}mine();say(status==='toGrade'?'Added to your To Grade list.':'Saved.')}
@@ -1274,17 +1283,24 @@ function mapTap(side,e){const fig=$(side==='f'?'#pf':'#pb'),c=fig.querySelector(
 const PR={key:null,state:null,v:null};
 function priceKey(){const I=S.ident;if(!I||!I.name||I.pokemon===false)return null;const M=I.match||{};return[I.name,M.set||I.set||'',M.number||I.number||''].join('|')}
 // TCGdex: Cardmarket (EUR) and TCGplayer (USD) prices are part of every card; no key, browser-friendly
-async function tcgdexPrice(name,set,number){const n=String(number).split('/')[0].replace(/^0+/,'').replace(/[^A-Za-z0-9]/g,'').toLowerCase(),base='https://api.tcgdex.net/v2/en';
-  const r=await fetch(base+'/cards?name='+encodeURIComponent(name.replace(/[-\s]*(ex|gx|v|vmax|vstar)$/i,m=>m)),{signal:AbortSignal.timeout(12000)});if(!r.ok)return null;let L=await r.json();if(!Array.isArray(L)||!L.length)return null;
-  const nm=name.toLowerCase().replace(/[^a-z0-9]/g,'');L=L.filter(c=>String(c.name||'').toLowerCase().replace(/[^a-z0-9]/g,'')===nm)||L;
-  let cand=L.filter(c=>!n||String(c.localId||'').replace(/^0+/,'').toLowerCase().replace(/[^a-z0-9]/g,'')===n);if(!cand.length)cand=L;
-  for(const c of cand.slice(0,6)){const d=await (await fetch(base+'/cards/'+encodeURIComponent(c.id),{signal:AbortSignal.timeout(12000)})).json().catch(()=>null);if(!d)continue;
-    if(set&&d.set&&d.set.name&&cand.length>1&&d.set.name.toLowerCase()!==set.toLowerCase())continue;const P=d.pricing||{},cm=P.cardmarket||{},tp=P.tcgplayer||{};
+const normNm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const baseNm=t=>String(t||'').replace(/\(.*?\)/g,'').replace(/[-\s]+(ex|gx|v|vmax|vstar|v-union|break|lv\.?\s*x|prime|star|δ)$/i,'').trim();
+const numOf=t=>String(t||'').split('/')[0].replace(/[^A-Za-z0-9]/g,'').replace(/^([A-Za-z]*)0+(?=\d)/,'$1').toLowerCase();
+async function tcgdexPrice(name,set,number){const base='https://api.tcgdex.net/v2/en',n=numOf(number),want=normNm(name);
+  const list=async q=>{const r=await fetch(base+'/cards?name='+encodeURIComponent(q),{signal:AbortSignal.timeout(12000)});if(!r.ok)return[];const L=await r.json();return Array.isArray(L)?L:[]};
+  let L=await list(name.replace(/\(.*?\)/g,'').trim());if(!L.length&&baseNm(name)!==name)L=await list(baseNm(name));if(!L.length)return null;
+  const exact=L.filter(c=>normNm(c.name)===want);if(exact.length)L=exact;
+  let cand=n?L.filter(c=>numOf(c.localId)===n||numOf(c.localId).replace(/^[a-z]+/,'')===n.replace(/^[a-z]+/,'')):[];if(!cand.length)cand=L;
+  let fallback=null;
+  for(const c of cand.slice(0,8)){const d=await (await fetch(base+'/cards/'+encodeURIComponent(c.id),{signal:AbortSignal.timeout(12000)})).json().catch(()=>null);if(!d)continue;
+    const P=d.pricing||{},cm=P.cardmarket||{},tp=P.tcgplayer||{};
     const tv=Object.values(tp).find(v=>v&&typeof v==='object'&&(v.marketPrice!=null||v.market!=null));const eur=cm.trend??cm.avg30??cm.avg??null,usd=tv?(tv.marketPrice??tv.market):null;
-    if(eur!=null||usd!=null)return{eur,usd,src:'TCGdex',cardmarketUrl:d.id?`https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(name)}`:null}}
-  return null}
-async function rawDirect(name,set,number){const n=String(number).split('/')[0].replace(/[^A-Za-z0-9]/g,''),q=`name:"${name.replace(/"/g,'')}"`+(n?` number:${n}`:'');
-  const r=await fetch('https://api.pokemontcg.io/v2/cards?pageSize=20&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(15000)});if(!r.ok)return null;const cs=(await r.json()).data||[];
+    if(eur==null&&usd==null)continue;const hit={eur,usd,src:'TCGdex',cardmarketUrl:`https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(baseNm(name)||name)}`};
+    if(!set||!d.set||!d.set.name||normNm(d.set.name)===normNm(set)||cand.length===1)return hit;fallback=fallback||hit}
+  return fallback}
+async function rawDirect(name,set,number){const n=String(number).split('/')[0].replace(/[^A-Za-z0-9]/g,'').replace(/^([A-Za-z]*)0+(?=\d)/,'$1'),nm=name.replace(/\(.*?\)/g,'').replace(/"/g,'').trim();
+  const get=async q=>{const r=await fetch('https://api.pokemontcg.io/v2/cards?pageSize=20&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(15000)});return r.ok?((await r.json()).data||[]):[]};
+  let cs=await get(`name:"${nm}"`+(n?` number:${n}`:''));if(!cs.length&&n)cs=await get(`name:"${nm}"`);if(!cs.length&&baseNm(nm)!==nm)cs=await get(`name:"${baseNm(nm)}*"`+(n?` number:${n}`:''));
   const c=cs.find(x=>set&&x.set&&x.set.name.toLowerCase()===set.toLowerCase())||cs[0];if(!c)return null;const cm=c.cardmarket&&c.cardmarket.prices||{},t=Object.values(c.tcgplayer&&c.tcgplayer.prices||{}).find(v=>v&&v.market!=null);
   return{eur:cm.trendPrice??cm.averageSellPrice??cm.avg30??null,usd:t?t.market:null,cardmarketUrl:c.cardmarket&&c.cardmarket.url,tcgplayerUrl:c.tcgplayer&&c.tcgplayer.url}}
 async function loadPrices(){const k=priceKey();if(!k||PR.key===k)return;PR.key=k;PR.state='busy';PR.v=null;
@@ -1297,7 +1313,7 @@ async function loadPrices(){const k=priceKey();if(!k||PR.key===k)return;PR.key=k
   if(PR.key!==k)return;PR.v=v;PR.state=v.raw||v.graded?'done':'fail';
   if(PR.state==='done'){cache[k]={t:Date.now(),v};const ks=Object.keys(cache);if(ks.length>60)delete cache[ks[0]];store.set('px',cache)}reportUI()}
 function priceUI(e){const el=$('#val');if(priceKey()!==PR.key)setTimeout(loadPrices,0);
-  if(!PR.v||PR.state!=='done'||priceKey()!==PR.key){const on=priceKey()===PR.key&&(PR.state==='busy'||PR.state==='fail');el.hidden=!on;if(on)el.innerHTML=PR.state==='busy'?'<div class="vh"><b>Value</b><span class="vtag">Looking up prices…</span></div>':'<div class="vh"><b>Value</b><span class="vtag">No prices found</span></div><p>Price sources didn’t answer for this card. Check the card name, set and number are right.</p>';return}
+  if(!PR.v||PR.state!=='done'||priceKey()!==PR.key){const on=priceKey()===PR.key&&(PR.state==='busy'||PR.state==='fail');el.hidden=!on;if(on)el.innerHTML=PR.state==='busy'?'<div class="vh"><b>Value</b><span class="vtag">Looking up prices…</span></div>':'<div class="vh"><b>Value</b><span class="vtag">No prices found</span></div><p>Price sources didn’t answer for this card. Check the card name, set and number are right.'+(PROXY_OLD?' Your proxy is an older version: redeploy worker.js to get graded prices.':'')+'</p>';return}
   const v=PR.v,fx=v.eurPerUsd,G=v.graded&&v.graded.graded||[],hasEur=v.raw&&v.raw.eur!=null,eurOk=!!fx||(!G.length&&hasEur),C=eurOk?'EUR':'USD';
   const conv=usd=>usd==null?null:C==='EUR'?(fx?usd*fx:null):usd;
   let raw=C==='EUR'?(v.raw&&v.raw.eur!=null?v.raw.eur:conv(v.raw&&v.raw.usd)??conv(v.graded&&v.graded.rawUsd)):(v.raw&&v.raw.usd!=null?v.raw.usd:v.graded&&v.graded.rawUsd);
@@ -1328,7 +1344,7 @@ async function shareReport(){const e=estimate();if(!e)return;const W=1080,H=1350
   if(name){x.fillStyle=mut;x.font=F(600,28);x.fillText(name.slice(0,44),140+gw,y+32)}
   y+=90;const rows=[['Centering',e.cent],['Corners',e.k.co],['Edges',e.k.ed],['Surface',e.k.su]],colw=(W-220)/4;
   rows.forEach(([l,v],i)=>{const X0=110+i*colw;x.fillStyle=soft;x.beginPath();x.roundRect(X0,y,colw-20,120,22);x.fill();x.fillStyle=mut;x.font=F(700,24);x.fillText(l,X0+22,y+44);x.fillStyle=gc(v);x.font=F(800,46);x.fillText(v==null?'–':String(v),X0+22,y+98)});
-  y+=170;const m=[e.c.mf&&`Front ${pr(e.c.mf.pl)} · ${pr(e.c.mf.pt)}`,e.c.mb&&`Back ${pr(e.c.mb.pl)} · ${pr(e.c.mb.pt)}`].filter(Boolean).join('     ');x.fillStyle=ink;x.font=F(700,28);x.fillText(m,110,y);if(PR.line){x.fillStyle=mut;x.font=F(700,28);x.fillText(PR.line,110,y+48)}
+  y+=170;const m=[e.c.mf&&`Front ${pr(e.c.mf.sl)} · ${pr(e.c.mf.st)}`,e.c.mb&&`Back ${pr(e.c.mb.sl)} · ${pr(e.c.mb.st)}`].filter(Boolean).join('     ');x.fillStyle=ink;x.font=F(700,28);x.fillText(m,110,y);if(PR.line){x.fillStyle=mut;x.font=F(700,28);x.fillText(PR.line,110,y+48)}
   x.fillStyle=mut;x.font=F(600,22);x.fillText(`Card centering checker · ${new Date().toLocaleDateString()} · an estimate, not an official grade`,110,H-90);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'card-grade-report.png',{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Card grade report'});return}}catch(err){if(err&&err.name==='AbortError')return}
@@ -1376,6 +1392,8 @@ $('#mlist').onclick=e=>{const L=store.get('mine',[]),q=a=>{const el=e.target.clo
 let SAMPLE=null;
 if(window.claude&&claude.use)claude.use('sample').then(async s=>{if(!s)return;const l=await s.limits().catch(()=>null);if(l&&l.images){SAMPLE=s;if(S.f.r&&!S.ident&&!idWait)autoId();else idUI()}}).catch(()=>{});
 const idAvail=()=>!!(SAMPLE||cfg.proxy);
+// is the deployed worker current? An old one has no /ping (and no /prices for graded values)
+let PROXY_OLD=false;if(cfg.proxy)fetch(cfg.proxy+'/ping',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(j=>{PROXY_OLD=!(j&&j.ok);if(PROXY_OLD)console.warn('card-proxy is out of date: redeploy worker.js')}).catch(()=>{});
 const ID_PROMPT=`The image is a straightened photo of the FRONT of a trading card. Identify it if it is a Pokémon TCG card.
 Read the card name, the collector number printed at the bottom (e.g. "4/102", "TG07/TG30", "SWSH050", "SVP 085"), the set symbol or set code, the rarity symbol, and the language.
 Then look closely for STAMPS printed on the card, usually small logos on the artwork (often lower right or lower left of the art) or beside the set symbol:
@@ -1390,7 +1408,7 @@ let idJob=0,idWait=false,idErr='';
 const FIELDS=[['set','Set'],['number','Number'],['stamp','Stamp'],['rarity','Rarity'],['variant','Variant'],['year','Year'],['language','Language']];
 function idThumb(){const c=$('#idimg'),r=S.f.r,dpr=devicePixelRatio||1;c.width=72*dpr;c.height=Math.round(72*88/63*dpr);const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);if(r)x.drawImage(S.f.rc,r.pad,r.pad,r.W,r.H,0,0,c.width,c.height)}
 function idUI(){
-  const I=S.ident,n=$('#idname'),dl=$('#iddl'),st=$('#idst'),msg=$('#idmsg'),fix=$('#idfix');$('#idretry').hidden=!(idErr&&S.f.r&&!idWait&&!I);idThumb();n.classList.toggle('load',idWait);
+  const I=S.ident,n=$('#idname'),dl=$('#iddl'),st=$('#idst'),msg=$('#idmsg'),fix=$('#idfix');$('#idretry').hidden=!((idErr&&!I||I&&I.pokemon===false&&I.source==='auto')&&S.f.r&&!idWait);idThumb();n.classList.toggle('load',idWait);
   fix.hidden=!S.f.r||idWait;dl.innerHTML='';msg.textContent='';st.textContent='';st.className='idst';
   if(!S.f.r){n.textContent='Scan or upload the front';msg.textContent='The card is identified automatically.';return}
   if(idWait){n.textContent='Identifying card…';msg.textContent='Reading the name, number and set symbol';return}
@@ -1412,8 +1430,8 @@ async function autoId(){
     const turn=res&&[90,180,270].includes(+res.rotate)?+res.rotate/90:0;const hold=res&&['slab','toploader','sleeve','bag'].includes(res.holder)?res.holder:null;
     if(hold&&S.f.r&&S.f.r.tight&&cur==='f'&&!corners){const g=S.f.r.guess;if(g){analyse('f',{corners:g});setCorners(true);say(`The card is in a ${hold==='slab'?'graded slab':hold}. Check the 4 corners sit on the card itself, not the ${hold==='slab'?'slab window':hold}. Drag any that are off.`)}}
     if(turn&&S.f.r){let r=S.f.r;for(let k=0;k<turn;k++)r=CC.rotate(S.f.D,r,{size:cfg.size});setResult('f',r);touched.f.clear();say('Turned the front upright.');if(cur==='f')render(true);setTimeout(()=>aiBorders('f'),0)}
-  }catch(e){if(job!==idJob)return;S.ident=null;idErr=e&&e.code==='not_granted'?'Claude access wasn\'t allowed, so the card can\'t be identified automatically.':e&&e.code==='rate_limited'?'Too many requests right now.':'Couldn\'t read the card'+(e&&e.message?': '+String(e.message).slice(0,160):'.')}
-  idWait=false;fillName();idUI();lookupMatch();
+  }catch(e){if(job!==idJob)return;if(!autoId.retried){autoId.retried=true;setTimeout(()=>{if(job===idJob)autoId()},2500);return}S.ident=null;idErr=e&&e.code==='not_granted'?'Claude access wasn\'t allowed, so the card can\'t be identified automatically.':e&&e.code==='rate_limited'?'Too many requests right now.':'Couldn\'t read the card'+(e&&e.message?': '+String(e.message).slice(0,160):'.')}
+  autoId.retried=false;idWait=false;fillName();idUI();lookupMatch();
 }
 async function lookupMatch(){const I=S.ident;if(!cfg.proxy||SAMPLE||!I||!I.name||I.pokemon===false)return;
   try{const q=new URLSearchParams({name:I.name,number:I.number||'',set:I.set||''}),r=await fetch(cfg.proxy+'/lookup?'+q),j=await r.json();if(r.ok&&j&&j.id&&S.ident===I){I.match=j;fillName();idUI()}}catch(err){}}
@@ -1448,9 +1466,16 @@ async function askVision(prompt,blobs){
   const b64=await Promise.all(blobs.map(b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)})));
   // same photo, same answer: replies are kept per exact image + question, so checking a card twice never changes its grade
   const vk=hstr(prompt+'|'+b64.join('|')),vc=store.get('vc',{});if(vc[vk])return vc[vk].v;
-  const j0=await askVisionNet(prompt,b64);vc[vk]={v:j0};const ks=Object.keys(vc);if(ks.length>150)delete vc[ks[0]];store.set('vc',vc);return j0}
+  const j0=await askVisionNet(prompt,b64);if(j0&&j0.pokemon===false)return j0;vc[vk]={v:j0};const ks=Object.keys(vc);if(ks.length>150)delete vc[ks[0]];store.set('vc',vc);return j0}
 function hstr(t){let h=0x811c9dc5,g=7;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);h=Math.imul(h^c,16777619);g=Math.imul(g^c,2246822519)}return(h>>>0).toString(36)+(g>>>0).toString(36)+t.length.toString(36)}
-async function askVisionNet(prompt,b64){
+// The free AI tier allows only a few requests a minute, and a card fires several (identify, corners/edges, surface checks).
+// Run them one at a time, card identification first, and wait and retry when the model says it is busy.
+const VQ={busy:false,list:[]};
+function askVisionNet(prompt,b64){return new Promise((res,rej)=>{VQ.list.push({prompt,b64,res,rej,pri:prompt===ID_PROMPT?0:1});VQ.list.sort((a,b)=>a.pri-b.pri);vqRun()})}
+async function vqRun(){if(VQ.busy)return;const job=VQ.list.shift();if(!job)return;VQ.busy=true;
+  let err=null;for(let k=0;k<3;k++){try{job.res(await visionOnce(job.prompt,job.b64));err=null;break}catch(e){err=e;const m=String(e&&e.message||'');if(!/busy|overload|quota|rate|429|503|500|exhaust|timed out|unavailable|try again/i.test(m))break;await new Promise(r=>setTimeout(r,[4000,12000][k]||0))}}
+  if(err)job.rej(err);VQ.busy=false;vqRun()}
+async function visionOnce(prompt,b64){
   let r;try{r=await fetch(cfg.proxy+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images:b64}),signal:AbortSignal.timeout(150000)})}catch(err){throw{message:err&&err.name==='TimeoutError'?'the AI took too long':'couldn\'t reach the proxy'}}const j=await r.json().catch(()=>({error:'bad reply from the proxy (HTTP '+r.status+')'}));if(!r.ok||j.error)throw{message:j.error||('HTTP '+r.status)};return j}
 async function aiBorders(side){return;
   const sd=S[side];if(!sd.r||!idAvail())return;const job=sd.r;touched[side]=new Set();AIB[side]={state:'busy'};results();
@@ -1576,7 +1601,7 @@ const fq=r=>r==null?'—':Array.isArray(r)?(r[0]===r[1]?`${r[0]}/${100-r[0]}`:`$
 const fb=r=>r==null?'—':typeof r==='object'?fq(r[cfg.ctype]):r===99?'sliver':r===100?'any':fq(r);
 function openStd(){$('#gsn').textContent='Grading standards';
   $('#gsb').innerHTML=CC.GRADERS.map(g=>`<section class="gsc"><h4>${esc(g.name)}</h4><table><thead><tr><th>Grade</th><th>Front</th><th>Back</th></tr></thead><tbody>${g.g.map(r=>`<tr><td>${esc(r[0]+(r[1]?' '+r[1]:''))}</td><td>${fq(r[2])}</td><td>${fb(r[3])}</td></tr>`).join('')}</tbody></table>${g.note?`<p class="gsn">${esc(g.note)}</p>`:''}${g.src?`<a class="gss-src" href="${esc(g.src)}" target="_blank" rel="noopener">Official source</a>`:''}</section>`).join('');
-  $('#gs').hidden=false;$('#gs .gss').scrollTop=0;lockPage(true)}
+  $('#gs').hidden=false;$('#gsb').scrollTop=0;lockPage(true)}
 function closeStd(){$('#gs').hidden=true;lockPage(false)}
 function std(){$('#std').innerHTML=CC.GRADERS.map(g=>`<div><h3>${g.name} <a href="${g.src}" target="_blank" rel="noopener" style="font-size:12px;font-weight:600">source</a></h3><table><thead><tr><th>Grade</th><th>Front</th><th>Back</th></tr></thead><tbody>${g.g.map(r=>`<tr><td>${esc(r[0]+(r[1]?' '+r[1]:''))}</td><td>${fq(r[2])}</td><td>${fb(r[3])}</td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:6px">${esc(g.note)}</p></div>`).join('')}
 

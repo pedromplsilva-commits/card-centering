@@ -783,6 +783,10 @@
     const tilt = Math.max(...SIDES.map(s => Math.max(...r.segs[s]) - Math.min(...r.segs[s]))) / p;
     const m = { mm: { L: w.L / p, R: w.R / p, T: w.T / p, B: w.B / p }, pl: 100 * w.L / (w.L + w.R), pt: 100 * w.T / (w.T + w.B), lr, tb, wl: Math.max(wl, lr), wt: Math.max(wt, tb), ul: u(w.L, w.R), ut: u(w.T, w.B), tilt, pxPerMm: r.srcppm, warn: r.warn.slice() };
     m.ax = method === 'worst' ? [m.wl, m.wt] : [lr, tb]; m.u = Math.max(m.ul, m.ut); m.method = method;
+    // what is shown is what is graded: each axis as a whole-percent share, signed by which side is wider
+    // (sl = left border's share, st = top border's share), built from the same values grade() uses
+    m.sl = m.pl >= 50 ? m.ax[0] : 100 - m.ax[0]; m.st = m.pt >= 50 ? m.ax[1] : 100 - m.ax[1];
+    m.gax = m.ax.map(v => Math.round(v));
     return m;
   }
 
@@ -810,10 +814,12 @@
   const label = (gr, i) => i === -2 ? null : i < 0 ? FLOOR[gr.id] || '1' : gr.g[i][0] + (gr.g[i][1] ? ' ' + gr.g[i][1] : '');
   function grade(mf, mb, opts = {}) {
     const ct = opts.cardType || 'tcg', ids = opts.graders;
-    const opt = m => m && m.ax.map(v => Math.max(50, v - m.u)), pes = m => m && m.ax.map(v => Math.min(100, v + m.u));
+    // grade on whole-percent ratios, exactly as they are shown (55.4 shows and grades as 55/45; 55.6 as 56/44)
+    const rd = a => a && a.map(v => Math.round(v)), ax = m => m && (m.gax || rd(m.ax));
+    const opt = m => m && rd(m.ax.map(v => Math.max(50, v - m.u))), pes = m => m && rd(m.ax.map(v => Math.min(100, v + m.u)));
     const comb = (a, b) => a === -2 && b === -2 ? -2 : a === -2 ? b : b === -2 ? a : (a < 0 || b < 0) ? -1 : Math.max(a, b);
     return GRADERS.filter(g => !ids || ids.includes(g.id)).map(gr => {
-      const fi = gradeIdx(gr, mf && mf.ax, 'f', ct), bi = gradeIdx(gr, mb && mb.ax, 'b', ct), fl = gradeIdx(gr, mf && mf.ax, 'f', ct, 1);
+      const fi = gradeIdx(gr, ax(mf), 'f', ct), bi = gradeIdx(gr, ax(mb), 'b', ct), fl = gradeIdx(gr, ax(mf), 'f', ct, 1);
       const cap = comb(fi, bi), capBest = comb(gradeIdx(gr, opt(mf), 'f', ct), gradeIdx(gr, opt(mb), 'b', ct)), capWorst = comb(gradeIdx(gr, pes(mf), 'f', ct), gradeIdx(gr, pes(mb), 'b', ct));
       return { id: gr.id, name: gr.name, front: label(gr, fi), back: label(gr, bi), best: label(gr, cap), bestIdx: cap, top: cap === 0, withLeeway: fl < fi && fl >= 0 ? label(gr, fl) : null, borderlineUp: capBest !== cap && capBest >= 0 ? label(gr, capBest) : null, borderlineDown: capWorst !== cap ? label(gr, capWorst) : null, limitedBy: fi === -2 || bi === -2 ? null : (fi >= bi ? 'front' : 'back') };
     });
@@ -898,7 +904,7 @@
     g = Math.max(1, g); return half ? Math.floor(g * 2) / 2 : Math.floor(g);
   }
   // a compact, storable summary (no pixels): what a watcher app would save per listing photo
-  function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [+m.pl.toFixed(1), +(100 - m.pl).toFixed(1)], ratioTB: [+m.pt.toFixed(1), +(100 - m.pt).toFixed(1)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
+  function summary(r, m) { return { size: r.size, corners: r.corners, ppm: r.ppm, pad: r.pad, lines: r.lines, segs: r.segs, mm: m.mm, ratioLR: [Math.round(m.sl ?? m.pl), 100 - Math.round(m.sl ?? m.pl)], ratioTB: [Math.round(m.st ?? m.pt), 100 - Math.round(m.st ?? m.pt)], worstLR: +m.wl.toFixed(1), worstTB: +m.wt.toFixed(1), uncertainty: +m.u.toFixed(1), pxPerMm: +m.pxPerMm.toFixed(1), warnings: m.warn } }
 
   const api = { hueCandidates, companyGrade, version: '2.0.0', SIZES, SIDES, GRADERS, analyze, rotate, wholeImage, setLine, nextEdge, useCandidate, measure, grade, zones, summary, width, findCard, findCardEdges, findCardBlob, chaseBorder, colourBorders, contrastImage, colourMaps, rimScore, backScore, whitening, photoQuality, subgrade, overall };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CenteringCore = api;
