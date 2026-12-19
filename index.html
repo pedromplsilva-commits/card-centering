@@ -1019,12 +1019,19 @@ function drawer(on){$('#drw').hidden=!on;$('#lclr').hidden=!$('#lu').value;lockP
 $('#lu').addEventListener('input',()=>{$('#lclr').hidden=!$('#lu').value;$('#dmsg').textContent=''});$('#lclr').onclick=()=>{$('#lu').value='';$('#lclr').hidden=true;$('#dmsg').textContent='';$('#lu').focus()};
 $('#lnkb').onclick=()=>drawer(true);$('#dx').onclick=()=>drawer(false);$('#dbd').onclick=()=>drawer(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#drw').hidden)drawer(false)});
+// item photos on Vinted: images*.vinted.net/t/<photo id>/<size>/...; keep the largest copy of each, skip square profile pictures
+function vintedFromText(t){const G=new Map();for(const m of String(t).replace(/\\u002F/gi,'/').replace(/\\\//g,'/').matchAll(/https?:\/\/images\d*\.vinted\.net\/t\/([^/"'\s)]+)\/([^/"'\s)]+)\/[^"'\s<>()\\\]]+/g)){const[u,id,size]=m;if(!G.has(id))G.set(id,{sizes:new Set(),big:null});const g=G.get(id);g.sizes.add(size);
+  if(/^f\d+$/.test(size)&&(!g.big||+size.slice(1)>+g.big.size.slice(1)))g.big={u:u.replace(/&amp;/g,'&'),size}}
+  const out=[];for(const g of G.values()){const sq=[...g.sizes].some(z=>{const d=z.match(/^(\d+)x(\d+)$/);return d&&d[1]===d[2]});if(!sq&&g.big)out.push(g.big.u)}return out.slice(0,24)}
 $('#lf').onsubmit=async e=>{e.preventDefault();const url=$('#lu').value.trim();const dm=t=>{$('#dmsg').textContent=t};if(!url)return dm('Paste a link first.');
   if(!/^https?:\/\/([a-z0-9-]+\.)*(ebay\.[a-z.]+|vinted\.[a-z.]+|ebay\.to|ebayimg\.com|vinted\.net)\//i.test(url))return dm('That doesn\'t look like an eBay or Vinted listing link, or a photo link from one.');
   
   drawer(false);const job=++impJob;
   say('');loading('Importing listing…');$('#thumbs').innerHTML='';
-  try{const r=await fetch(cfg.proxy+'/listing?url='+encodeURIComponent(url)),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||('HTTP '+r.status));if(!j.images||!j.images.length)throw new Error('no photos found');
+  try{let j=null,why='';try{const r=await fetch(cfg.proxy+'/listing?url='+encodeURIComponent(url),{signal:AbortSignal.timeout(30000)});j=await r.json();if(!r.ok||j.error){why=j.error||('HTTP '+r.status);j=null}}catch(e){why=e.message}
+    // Vinted sometimes turns the proxy away: read the listing through a page reader instead and keep only Vinted's own photos
+    if((!j||!j.images||!j.images.length)&&/vinted\./i.test(url)){try{loading('Importing listing…');const t=await (await fetch('https://r.jina.ai/'+url,{signal:AbortSignal.timeout(30000)})).text();const im=vintedFromText(t);if(im.length)j={images:im}}catch(e){}}
+    if(!j)throw new Error(why||'the listing could not be opened');if(!j.images||!j.images.length)throw new Error('no photos found');
     if(job!==impJob)return;loading('Loading photos…');
     const blobs=(await Promise.all(j.images.slice(0,16).map(u=>fetch(cfg.proxy+'/img?u='+encodeURIComponent(u)).then(r=>r.ok?r.blob():null).catch(()=>null))));
     if(job!==impJob)return;loading('Picking the front and back…');await loadPicked(blobs.filter(Boolean),true);loading(false);

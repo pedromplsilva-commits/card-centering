@@ -341,6 +341,17 @@ async function listing(u, env = {}) {
     return { images: [url.href.replace(/\/s-l\d+(\.\w+)/, '/s-l1600$1')], title: 'photo link' };
   // Vinted rate-limits requests (HTTP 429), sometimes only for a few seconds: wait as long as
   // it asks (Retry-After, up to 8 s) and try again, at most twice.
+  // Vinted sometimes refuses requests from Cloudflare's servers: then read the page through Jina's page reader
+  if (/(^|\.)vinted\./.test(url.hostname)) {
+    let direct = null; try { direct = await fetchListing(url) } catch (e) { direct = { error: e } }
+    if (direct && direct.html) { const im = vintedPhotos(direct.html); if (im.length) return { images: im } }
+    try { const t = await (await fetch('https://r.jina.ai/' + url.href, { headers: { Accept: 'text/plain' } })).text(); const im = vintedPhotos(t.replace(/\\u002F/gi, '/')); if (im.length) return { images: im, via: 'reader' } } catch (e) {}
+    throw (direct && direct.error) || new Error('no photos found on the Vinted page');
+  }
+  const got = await fetchListing(url);
+  return parseListing(url, got.html);
+}
+async function fetchListing(url) {
   let r;
   for (let attempt = 0; attempt < 3; attempt++) {
     r = await fetch(url, {
@@ -357,7 +368,9 @@ async function listing(u, env = {}) {
   if (r.status === 429) throw new Error(url.hostname + ' is limiting requests from the proxy right now. Try again in a few minutes');
   if (r.status === 403) throw new Error(url.hostname + ' doesn\'t allow its pages to be fetched by the proxy');
   if (!r.ok) throw new Error('listing returned ' + r.status);
-  const html = (await r.text()).slice(0, 3_000_000).replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
+  return { html: (await r.text()).slice(0, 3_000_000).replace(/\\u002F/gi, '/').replace(/\\\//g, '/') };
+}
+function parseListing(url, html) {
   const found = new Set();
   for (const m of html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)[^"']*["'][^>]+content=["']([^"']+)/gi)) found.add(m[1]);
   for (const m of html.matchAll(/https?:\/\/[^"'\s<>()]+?\.(?:jpe?g|png|webp)(?:\?[^"'\s<>()]*)?/gi)) found.add(m[0]);
