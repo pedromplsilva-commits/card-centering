@@ -717,10 +717,11 @@ header .wrap:first-child{flex-wrap:nowrap}@media(max-width:430px){body[data-stag
 .mc .rg[hidden]{display:none}
 .mfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--ln);margin-top:4px;font-size:13px}
 </style>
-<script src="centering-core.js"></script>
+<script src="centering-core.js?v=20261220b"></script>
 <script>
 {
 const CC=window.CenteringCore,$=s=>document.querySelector(s),SIDES=CC.SIDES,NM={L:'Left',R:'Right',T:'Top',B:'Bottom'};
+{const meas=CC.measure;CC.measure=(r,mt)=>fixM(meas(r,mt))}// an older cached measuring script still gives every value the page shows
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('cc.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cc.'+k,JSON.stringify(v))}catch(e){}}};
 // The proxy is fixed here in code (not editable in the page). See worker.js / PROXY.md.
@@ -740,7 +741,7 @@ function guessCorners(side){const sd=S[side];if(!sd.r||!sd.r.tight||side!==cur)r
 function setResult(side,r){const sd=S[side];sd.r=r;const im=new ImageData(new Uint8ClampedArray(r.rect.data),r.rect.width,r.rect.height);sd.rc=document.createElement('canvas');sd.rc.width=im.width;sd.rc.height=im.height;sd.rc.getContext('2d').putImageData(im,0,0)}
 // heavy measuring runs in a background worker so the screen never freezes; falls back to the page if workers are blocked
 let AW=null;const awCb=new Map();let awSeq=0;
-function anaWorker(){if(AW!==null)return Promise.resolve(AW);return AW=(async()=>{try{if(location.protocol==='file:')throw 0;const src=await(await fetch('centering-core.js')).text();
+function anaWorker(){if(AW!==null)return Promise.resolve(AW);return AW=(async()=>{try{if(location.protocol==='file:')throw 0;const src=await(await fetch('centering-core.js?v=20261220b',{cache:'no-cache'})).text();
   const w=new Worker(URL.createObjectURL(new Blob([src+'\n;self.onmessage=e=>{const m=e.data;try{postMessage({id:m.id,r:CenteringCore.analyze(m.D,m.o)})}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)})}}'],{type:'text/javascript'})));
   w.onmessage=e=>{const f=awCb.get(e.data.id);if(f){awCb.delete(e.data.id);f(e.data)}};w.onerror=()=>{for(const f of awCb.values())f({err:'worker'});awCb.clear();AW=false};
   await new Promise((res,rej)=>{const id=++awSeq;awCb.set(id,d=>d.err?rej(d.err):res());w.postMessage({id,D:{width:2,height:2,data:new Uint8ClampedArray(16)},o:{}})});AW=w;return w}catch(e){AW=false;return false}})()}
@@ -1050,6 +1051,7 @@ $('#ofee').value=cfg.fee;$('#ofee').onchange=e=>{const v=parseFloat(String(e.tar
 $('#omt').onchange=e=>{cfg.method=e.target.value;store.set('m2',cfg.method);render()};
 
 // ---------- results ----------
+function fixM(m){if(m&&m.ax){if(!m.gax)m.gax=m.ax.map(Math.round);if(m.sl==null)m.sl=m.pl>=50?m.ax[0]:100-m.ax[0];if(m.st==null)m.st=m.pt>=50?m.ax[1]:100-m.ax[1]}return m}
 const pr=v=>{const w=Math.round(Math.max(v,100-v));return`${w}/${100-w}`};// wider border first, as the graders write it
 const PSA=()=>CC.GRADERS.find(g=>g.id==='psa');
 const psaLim=side=>PSA().g[0][side==='f'?2:3];
@@ -1061,7 +1063,7 @@ function results(){
   const ax=(mm,side,a,b,t,sh)=>{const lim=psaLim(side),w=Math.max(sh,100-sh),inz=Math.round(w)<=lim,sc=50/Math.max(lim-50+10,15),pos=Math.max(2,Math.min(98,50+(sh-50)*sc)),zl=Math.max(0,50-(lim-50)*sc);
     return`<div class="rr"><div class="rh"><small>${t}</small><b>${pr(w)}</b></div><div class="tr" title="PSA 10 zone up to ${lim}/${100-lim}"><span class="zn" style="left:${zl}%;right:${zl}%"></span><span class="mid"></span><span class="dot${inz?'':' out'}" style="left:${pos}%"></span></div><div class="ends"><span>${NM[a]}</span><span>${NM[b]}</span></div></div>`};
   const sideBlock=(mm,side)=>{const nm=side==='f'?'Front':'Back',g=CC.grade(side==='f'?mm:null,side==='b'?mm:null,{cardType:cfg.ctype,graders:['psa']})[0],lab=g&&(side==='f'?g.front:g.back);
-    const odd=Math.max(...mm.gax)>=70||mm.u>3||mm.warn.length;
+    const odd=Math.max(...(mm.gax||mm.ax||[50]).map(Math.round))>=70||mm.u>3||mm.warn.length;
     return`<div class="cside"><div class="csh"><b>${nm}</b>${lab?`<span>PSA ${esc(lab.split(' ')[0])} on the ${nm.toLowerCase()}</span>`:''}</div>${odd?`<p class="codd">This side may be misread: check that the pink lines sit on the printed border in Adjust lines and corners.</p>`:''}${ax(mm,side,'L','R','Left / Right',mm.sl)}${ax(mm,side,'T','B','Top / Bottom',mm.st)}</div>`};
   $('#chips').innerHTML=[mf&&sideBlock(mf,'f'),mb&&sideBlock(mb,'b')].filter(Boolean).join('')+(mf||mb?`<p class="cnote">${mf&&mb?'The lower of the two sides sets the centering grade.':mf?'Add the back to check its centering too.':'Add the front to check its centering too.'}</p>`:'');
   $('#dkTools').hidden=corners;$('#dkNudge').hidden=corners||!sel;$('#dkCorners').hidden=!corners;$('#dock').classList.toggle('off',!corners&&!sel);
